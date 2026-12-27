@@ -1,0 +1,75 @@
+/* Shared visual tokens only; component files own all selectors and layout. */
+:root {
+  --footnote-fg: #315f99;
+  --footnote-fg-hover: #224d80;
+  --mark-surface: #eef5f4;
+  --mark-surface-strong: #e6f1f0;
+  --speech-attribution-red: #9d2f2f;
+  --speech-attribution-red-surface: rgba(157, 47, 47, 0.09);
+  --speech-attribution-pink: #85456f;
+  --speech-attribution-pink-surface: rgba(133, 69, 111, 0.1);
+  --speech-attribution-gray: #66707a;
+  --speech-attribution-gray-surface: rgba(102, 112, 122, 0.11);
+  --speech-attribution-black: #2f3337;
+  --speech-attribution-black-surface: rgba(47, 51, 55, 0.08);
+  --interpretation-marker-fg: #315f62;
+  --interpretation-marker-surface: rgba(37, 99, 95, 0.09);
+}
+
+[data-theme="dark"] {
+  --footnote-fg: #8fb3d9;
+  --footnote-fg-hover: #b8d4ec;
+  --mark-surface: #29342f;
+  --mark-surface-strong: #2b3d39;
+  --speech-attribution-red: #ff9a9a;
+  --speech-attribution-red-surface: rgba(255, 154, 154, 0.12);
+  --speech-attribution-pink: #d7a0c3;
+  --speech-attribution-pink-surface: rgba(215, 160, 195, 0.13);
+  --speech-attribution-gray: #b3bbc3;
+  --speech-attribution-gray-surface: rgba(179, 187, 195, 0.12);
+  --speech-attribution-black: #eceff2;
+  --speech-attribution-black-surface: rgba(236, 239, 242, 0.08);
+  --interpretation-marker-fg: #8fd0c9;
+  --interpretation-marker-surface: rgba(78, 205, 193, 0.11);
+}
+
+/* Shared browser/Tauri baseline visual polish. Keep this presentation-only. */
+:root {
+  --ui-header-surface: rgba(244, 244, 241, 0.94);
+  --ui-hover-soft: rgba(37, 99, 95, 0.055);
+  --ui-hover-strong: rgba(37, 99, 95, 0.11);
+  --ui-reader-row-hover: rgba(37, 99, 95, 0.035);
+  --ui-control-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --ui-panel-shadow: 0 12px 32px rgba(33, 36, 38, 0.07);
+}
+
+:root[data-theme="dark"] {
+  --ui-header-surface: rgba(26, 26, 24, 0.93);
+  --ui-hover-soft: rgba(78, 205, 193, 0.08);
+  --ui-hover-strong: rgba(78, 205, 193, 0.14);
+  --ui-reader-row-hover: rgba(78, 205, 193, 0.045);
+  --ui-control-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --ui-panel-shadow: 0 14px 34px rgba(0, 0, 0, 0.26);
+}
+
+@media (prefers-color-scheme: dark) {
+
+:root:not([data-theme]) {
+    --ui-header-surface: rgba(26, 26, 24, 0.93);
+    --ui-hover-soft: rgba(78, 205, 193, 0.08);
+    --ui-hover-strong: rgba(78, 205, 193, 0.14);
+    --ui-reader-row-hover: rgba(78, 205, 193, 0.045);
+    --ui-control-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+    --ui-panel-shadow: 0 14px 34px rgba(0, 0, 0, 0.26);
+    --speech-attribution-red: #ff9a9a;
+    --speech-attribution-red-surface: rgba(255, 154, 154, 0.12);
+    --speech-attribution-pink: #d7a0c3;
+    --speech-attribution-pink-surface: rgba(215, 160, 195, 0.13);
+    --speech-attribution-gray: #b3bbc3;
+    --speech-attribution-gray-surface: rgba(179, 187, 195, 0.12);
+    --speech-attribution-black: #eceff2;
+    --speech-attribution-black-surface: rgba(236, 239, 242, 0.08);
+    --interpretation-marker-fg: #8fd0c9;
+    --interpretation-marker-surface: rgba(78, 205, 193, 0.11);
+  }
+}

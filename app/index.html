@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en" data-study-workspace-width="standard">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Bible App Reader</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231d4ed8'/%3E%3Ctext x='8' y='12' font-size='10' font-family='sans-serif' fill='white' text-anchor='middle'%3EB%3C/text%3E%3C/svg%3E" />
+    <script src="./src/study-workspace-width-boot.js"></script>
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles-polish.css" />
+    <link rel="stylesheet" href="./styles-shell.css" />
+    <link rel="stylesheet" href="./styles-workspace.css" />
+    <link rel="stylesheet" href="./styles-reader.css" />
+    <link rel="stylesheet" href="./styles-study.css" />
+    <link rel="stylesheet" href="./styles-context.css" />
+  </head>
+  <body>
+    <svg class="icon-definitions" aria-hidden="true" focusable="false"><symbol id="study-marks-icon" viewBox="0 0 24 24"><path d="M6 3.75h12A2.25 2.25 0 0 1 20.25 6v14.25L16.5 18l-4.5 2.25L7.5 18l-3.75 2.25V6A2.25 2.25 0 0 1 6 3.75Zm0 2.5a.25.25 0 0 0-.25.25v9.34l1.75-1.05 4.5 2.25 4.5-2.25 1.75 1.05V6.5a.25.25 0 0 0-.25-.25H6Z"></path></symbol></svg>
+    <header class="app-header">
+      <button id="homeButton" class="brand home-button" type="button" title="Open home">
+        <span class="brand-mark">BA</span>
+        <div>
+          <h1>Bible Reader</h1>
+          <span id="profileIdentity" class="profile-identity" hidden></span>
+        </div>
+      </button>
+      <nav class="reader-controls" aria-label="Reader controls">
+        <div class="reader-control">
+          <span id="bookPickerLabel" class="reader-control-label">Book</span>
+          <select id="bookSelect" class="reader-native-select" hidden aria-hidden="true" tabindex="-1"></select>
+          <button id="bookPickerButton" class="reader-picker-button" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="bookPickerPanel" aria-label="Book: Select book">
+            Select book
+          </button>
+          <div id="bookPickerPanel" class="reader-picker-panel book-picker-panel" hidden></div>
+        </div>
+        <div class="reader-control">
+          <span id="chapterPickerLabel" class="reader-control-label">Chapter</span>
+          <select id="chapterSelect" class="reader-native-select" hidden aria-hidden="true" tabindex="-1"></select>
+          <button id="chapterPickerButton" class="reader-picker-button" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="chapterPickerPanel" aria-label="Chapter: Select chapter">
+            Select chapter
+          </button>
+          <div id="chapterPickerPanel" class="reader-picker-panel chapter-picker-panel" hidden></div>
+        </div>
+        <label class="reader-control reader-control-translation">
+          <span class="reader-control-label-line">
+            <span>Translation</span>
+          </span>
+          <select id="translationSelect"></select>
+        </label>
+      </nav>
+      <span id="compactStatusText" class="reader-control-status" aria-hidden="true" hidden></span>
+      <p id="statusText" class="header-status" role="status" aria-live="polite">Loading data...</p>
+      <div class="app-header-actions">
+      <button id="showMyData" class="app-header-data-button ui-action-control" data-ui-action="my-data" type="button" title="Open saved study data, backup, and recovery." aria-label="My Data">
+        <span aria-hidden="true" class="toolbar-icon">▣</span>
+        <span class="app-header-data-label">My Data</span>
+      </button>
+      <button id="readerSettingsButton" class="reader-settings-button" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="readerSettingsPanel"><span class="settings-gear-icon" aria-hidden="true">⚙</span></button>
+      <button id="themeToggle" class="theme-toggle-button" type="button" title="Switch to dark theme" aria-label="Switch to dark theme" aria-pressed="false">
+        <span class="theme-option theme-sun" aria-hidden="true">☀</span>
+        <span class="theme-switch-track" aria-hidden="true">
+          <span class="theme-switch-thumb"></span>
+        </span>
+        <span class="theme-option theme-moon" aria-hidden="true">☾</span>
+      </button>
+      </div>
+    </header>
+
+    <section id="readerSettingsPanel" class="reader-settings-panel" popover="auto" role="dialog" aria-modal="false" aria-labelledby="readerSettingsTitle">
+      <div class="reader-settings-heading">
+        <h2 id="readerSettingsTitle">Settings</h2>
+        <button id="readerSettingsClose" type="button">Close Settings</button>
+      </div>
+      <div class="reader-settings-body" tabindex="0" role="region" aria-label="Reader settings and offline Help">
+        <div class="reader-settings-field">
+          <div class="reader-settings-label"><label for="readerDecorationMode">Word highlights</label><button type="button" data-reader-help-topic="word-highlights" aria-label="Help: Word highlights">?</button></div>
+          <select id="readerDecorationMode" aria-describedby="readerDecorationHelp">
+            <option value="always">Always show</option>
+            <option value="verse">Reveal in verse</option>
+            <option value="word">Reveal on word</option>
+            <option value="off">Hide decoration</option>
+          </select>
+        </div>
+        <p id="readerDecorationHelp">Linked words remain available for Strong’s study in every mode.</p>
+        <p id="readerDecorationStatus" class="reader-settings-status" role="status"></p>
+        <label class="reader-settings-checkbox"><input id="readerShowTips" type="checkbox" /> Show Help hints on hover</label>
+        <p>Help always works. Turn off hints to hide extra topic labels on hover.</p>
+        <details id="readerHelpIndex" class="reader-settings-help-index">
+          <summary>All Help topics</summary>
+          <div id="readerHelpTopics" class="reader-settings-field"><label for="readerHelpTopic">Help topic</label><select id="readerHelpTopic"></select><button id="readerHelpOpen" type="button">Open Help</button></div>
+          <button id="readerHelpReset" type="button" aria-describedby="readerHelpResetDescription">Restore hidden tips</button>
+          <p id="readerHelpResetDescription">Restores optional hover hints. Help buttons always work.</p>
+        </details>
+        <p id="readerHelpStatus" class="reader-settings-status" role="status"></p>
+      </div>
+    </section>
+
+    <section id="readerContextHelp" class="reader-help-popover" popover="auto" role="dialog" aria-modal="false" aria-labelledby="readerContextHelpTitle">
+      <div class="reader-help-heading"><h3 id="readerContextHelpTitle">Help</h3><button id="readerContextHelpClose" type="button">Close Help</button></div>
+      <div class="reader-help-body" tabindex="0" role="region" aria-label="Offline explanation"><p id="readerContextHelpText"></p><p id="readerContextHelpStatus" class="reader-help-status" role="status"></p></div>
+      <div class="reader-help-actions"><button id="readerHelpDismiss" type="button">Dismiss</button><button id="readerHelpNever" type="button">Don’t show again</button></div>
+    </section>
+
+    <main class="app-shell">
+      <section class="reader-pane" aria-label="Bible reader">
+        <div class="chapter-title">
+          <div class="chapter-heading">
+            <div class="chapter-heading-title">
+              <h2 id="chapterTitle">Loading...</h2>
+              <div class="chapter-favorite-actions" aria-label="Current reading favorites">
+                <span id="bookTagControl" class="scope-mark-control"></span>
+                <span id="chapterTagControl" class="scope-mark-control"></span>
+              </div>
+            </div>
+            <div class="chapter-stepper" aria-label="Chapter navigation">
+              <button id="prevChapter" class="chapter-nav-button" type="button" title="Previous chapter">
+                <span aria-hidden="true">‹</span>
+                <span>Previous</span>
+              </button>
+              <button id="nextChapter" class="chapter-nav-button" type="button" title="Next chapter">
+                <span>Next</span>
+                <span aria-hidden="true">›</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="chapter-actions" data-reader-command-bar="true" aria-label="Reader tools">
+            <div class="action-group" aria-label="Study tools">
+              <button id="showSearch" class="toolbar-button primary-tool ui-action-control" data-ui-action="search" type="button" title="Search this book">
+                <span aria-hidden="true" class="toolbar-icon">⌕</span>
+                <span>Search</span>
+              </button>
+              <button id="openStudyPanel" class="toolbar-button mobile-detail-launcher" type="button" title="Show study workspace" aria-controls="detailPane" aria-expanded="false">
+                <span aria-hidden="true" class="toolbar-icon">☰</span>
+                <span>Show Study</span>
+              </button>
+            </div>
+            <div class="action-group" aria-label="Workspace tools">
+              <button id="showTags" class="toolbar-button ui-action-control" data-ui-action="study-marks" type="button" title="Open saved tags." aria-label="Tags">
+                <svg aria-hidden="true" class="toolbar-icon study-marks-icon"><use href="#study-marks-icon"></use></svg>
+                <span>Tags</span>
+              </button>
+              <button id="showWriteups" class="toolbar-button ui-action-control" data-ui-action="writeups" type="button" title="Write, find and copy private personal passage notes." aria-label="Write-ups">
+                <span aria-hidden="true" class="toolbar-icon">✎</span><span>Write-ups</span>
+              </button>
+            </div>
+          </div>
+        <div class="reader-floating-nav" aria-label="Reader chapter navigation">
+          <button id="prevChapterFloat" class="reader-nav-arrow previous-chapter" type="button" title="Previous chapter" aria-label="Previous chapter">
+            ‹
+          </button>
+          <button id="nextChapterFloat" class="reader-nav-arrow next-chapter" type="button" title="Next chapter" aria-label="Next chapter">
+            ›
+          </button>
+        </div>
+        <div id="chapterContent" class="chapter-content"></div>
+      </section>
+
+      <button
+        id="showStudyWorkspace"
+        class="study-workspace-show-button"
+        type="button"
+        title="Show study workspace"
+        aria-label="Show study workspace"
+        aria-controls="detailPane"
+        aria-expanded="false"
+        hidden
+      >
+        Show study workspace
+        <svg class="study-workspace-panel-icon" data-workspace-direction="restore-left" aria-hidden="true" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+          <path d="M14 4v16"></path>
+          <path class="study-workspace-panel-arrow-shaft" d="M18 12H10"></path>
+          <path class="study-workspace-panel-arrow-head" d="M13 9l-3 3 3 3"></path>
+        </svg>
+      </button>
+
+      <nav id="studyCollapsedDock" class="study-collapsed-dock" aria-label="Hidden Study shortcuts" hidden>
+        <button type="button" data-study-destination="character-profiles" aria-label="Character Profiles" title="Character Profiles">♙</button>
+        <button type="button" data-study-destination="study-sets" aria-label="Study Sets" title="Study Sets">▥</button>
+        <button type="button" data-study-destination="language-study" aria-label="Language Study" title="Language Study">א</button>
+        <button type="button" data-study-destination="outline" aria-label="Outline" title="Outline">☷</button>
+        <button type="button" data-study-destination="search" aria-label="Search" title="Search">⌕</button>
+        <button type="button" data-study-destination="writeups" aria-label="Write-ups" title="Write-ups">✎</button>
+        <button type="button" data-study-destination="tags" aria-label="Tags" title="Tags">▣</button>
+      </nav>
+      <aside id="detailPane" class="detail-pane" aria-label="Reference details">
+        <div class="detail-header">
+          <div class="detail-header-main">
+            <div class="detail-title-block">
+              <h2 id="detailTitle">Details</h2>
+              <span
+                id="detailModeStatus"
+                class="detail-mode-status"
+                aria-label="Study workspace mode: Following"
+              >Following</span>
+              <button type="button" data-reader-help-topic="study-preview" aria-label="Help: Word preview">?</button>
+            </div>
+            <div class="detail-header-actions">
+              <button id="studySettingsButton" class="reader-settings-button reader-settings-study-button" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="readerSettingsPanel"><span class="settings-gear-icon" aria-hidden="true">⚙</span></button>
+              <div class="detail-floating-nav" role="group" aria-label="Detail panel history">
+                <button id="detailBack" class="detail-nav-arrow" type="button" title="Panel history back" aria-label="Panel history back" disabled>↶</button>
+                <button id="detailForward" class="detail-nav-arrow" type="button" title="Panel history forward" aria-label="Panel history forward" disabled>↷</button>
+              </div>
+              <button
+                id="clearDetail"
+                class="detail-header-icon-button"
+                type="button"
+                title="Clear study workspace"
+                aria-label="Clear study workspace"
+              >
+                <span class="detail-header-icon-label">Clear</span>
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 6l12 12M18 6L6 18"></path>
+                </svg>
+              </button>
+              <button
+                id="hideStudyWorkspace"
+                class="detail-header-icon-button study-workspace-hide-button"
+                type="button"
+                title="Hide study workspace"
+                aria-label="Hide study workspace"
+                aria-controls="detailPane"
+                aria-expanded="true"
+              >
+                <span id="hideStudyWorkspaceLabel" class="detail-header-icon-label">Hide</span>
+                <svg class="study-workspace-panel-icon" data-workspace-direction="collapse-right" aria-hidden="true" viewBox="0 0 24 24">
+                  <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                  <path d="M14 4v16"></path>
+                  <path class="study-workspace-panel-arrow-shaft" d="M10 12H18"></path>
+                  <path class="study-workspace-panel-arrow-head" d="M15 9l3 3-3 3"></path>
+                </svg>
+              </button>
+            <div id="studyWorkspaceWidthControls" class="study-workspace-width-controls" role="group" aria-label="Study workspace width">
+              <span class="study-workspace-width-label">Width</span>
+              <button
+                id="studyWorkspaceWidthCycle"
+                class="study-workspace-width-cycle"
+                type="button"
+                data-study-workspace-width-cycle
+                data-study-workspace-width-mode="standard"
+                data-study-workspace-width-current="standard"
+                data-study-workspace-width-next="expanded"
+                aria-label="Study workspace width: Standard. Change to Expanded."
+                title="Study workspace width: Standard (click for Expanded)"
+              >
+                <svg aria-hidden="true" class="study-workspace-width-symbol" viewBox="0 0 20 16">
+                  <rect class="study-workspace-width-frame" x="1.5" y="1.5" width="17" height="13" rx="2"></rect>
+                  <path class="study-workspace-width-divider study-workspace-width-divider-compact" d="M14.5 2v12"></path>
+                  <path class="study-workspace-width-divider study-workspace-width-divider-standard" d="M12 2v12"></path>
+                  <path class="study-workspace-width-divider study-workspace-width-divider-expanded" d="M9.5 2v12"></path>
+                </svg>
+              </button>
+            </div>
+            </div>
+          </div>
+        </div>
+        <div id="detailWorkspace" class="detail-workspace">
+          <div id="detailWorkArea" class="detail-work-area">
+            <nav id="studyDestinationNav" class="study-destination-nav" aria-label="Study destinations">
+              <div id="studyDestinationButtons" class="study-destination-buttons" role="group" aria-label="Open a Study destination">
+                <button id="showInterlinear" class="toolbar-button ui-action-control" data-ui-action="language-study" data-study-destination="language-study" type="button" title="Explore original-language words, morphology, and related details." aria-label="Language Study">
+                  <span aria-hidden="true" class="toolbar-icon">א</span><span>Language Study</span>
+                </button>
+                <button id="showOutline" class="toolbar-button ui-action-control" data-ui-action="outline" data-study-destination="outline" type="button" title="Open the book outline." aria-label="Outline">
+                  <span aria-hidden="true" class="toolbar-icon">☷</span><span>Outline</span>
+                </button>
+              </div>
+            </nav>
+            <div id="detailContext" class="detail-context" hidden></div>
+            <div id="detailContent" class="detail-content">
+              Select a verse, tag, or reader tool.
+            </div>
+          </div>
+          <section id="detailToolSurface" class="detail-tool-surface" role="dialog" aria-labelledby="detailToolTitle" aria-hidden="true" hidden>
+            <div class="detail-tool-surface-header">
+              <h3 id="detailToolTitle">Study tool</h3>
+              <button id="detailToolClose" class="detail-tool-close" type="button" aria-label="Close study tool">Close</button>
+            </div>
+            <div id="detailToolContent" class="detail-tool-surface-content"></div>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module" src="./app.js"></script>
+    <script type="module" src="./src/reader-picker-flow.js"></script>
+    <script type="module" src="./src/original-language-study-flow.js"></script>
+  </body>
+</html>

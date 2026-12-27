@@ -1,0 +1,33 @@
+{
+  "productName": "Bible App Reader Private Test",
+  "mainBinaryName": "bible-app-reader-private-test",
+  "identifier": "com.nobodyworld.bibleappreader.privatetest",
+  "bundle": {
+    "publisher": "Nobodyworld Private Tests",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "skip",
+        "silent": null
+      }
+    }
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Bible App Reader · Private Test",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 390,
+        "minHeight": 640,
+        "resizable": true,
+        "fullscreen": false,
+        "maximized": false,
+        "decorations": true,
+        "zoomHotkeysEnabled": true,
+        "devtools": false,
+        "visible": true
+      }
+    ]
+  }
+}

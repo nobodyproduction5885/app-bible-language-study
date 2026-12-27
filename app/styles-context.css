@@ -1,0 +1,679 @@
+/* Study context, bookmarks and word-interpretation surfaces.
+   One base rule per selector; conditional states stay with this owner. */
+
+.annotation-recovery li {
+  margin-block: 8px;
+  overflow-wrap: anywhere;
+}
+
+.annotation-discovery {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  max-width: 100%;
+  margin-inline: 4px;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-alt);
+  color: var(--accent-dark);
+  font: 500 11px/1.25 Inter, ui-sans-serif, system-ui, sans-serif;
+  vertical-align: middle;
+}
+
+.annotation-discovery[hidden] { display: none; }
+.annotation-discovery:focus-visible,
+.annotation-discovery-dialog button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.annotation-discovery-dialog {
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: 400 14px/1.45 Inter, ui-sans-serif, system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.annotation-discovery-dialog::backdrop { background: rgb(0 0 0 / 35%); }
+.annotation-discovery-dialog ul { padding-inline-start: 20px; }
+.annotation-discovery-dialog li { margin-block: 14px; }
+.annotation-discovery-dialog h3,
+.annotation-discovery-dialog p { margin-block: 0 8px; }
+.annotation-discovery-dialog button { min-height: 36px; }
+
+.interpretation-marker {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  max-width: 100%;
+  margin-inline: 3px;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--interpretation-marker-surface);
+  color: var(--interpretation-marker-fg);
+  font: 600 11px/1.25 Inter, ui-sans-serif, system-ui, sans-serif;
+  vertical-align: baseline;
+  cursor: pointer;
+}
+
+.interpretation-marker:hover,
+.interpretation-marker:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.word-meaning-trigger.interpretation-marker,
+.verse-context-tabs.panel-context-navigation .word-meaning-trigger.interpretation-marker {
+  background: var(--interpretation-marker-surface);
+  color: var(--interpretation-marker-fg);
+  border-color: var(--interpretation-marker-fg);
+}
+
+.user-annotation-tooltip-layer {
+  position: fixed;
+  z-index: 150;
+  display: grid;
+  gap: 5px;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 18%);
+  font: 400 13px/1.4 Inter, ui-sans-serif, system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.user-annotation-tooltip-layer[hidden] { display: none; }
+/* Touch/narrow Study overlays must never consume a tap intended for a control.
+   Wider desktop tooltips remain hoverable and scrollable for long annotations. */
+@media (max-width: 768px), (pointer: coarse) {
+  .user-annotation-tooltip-layer { pointer-events: none; }
+}
+.user-annotation-tooltip-note,
+.user-annotation-tooltip-meta { color: var(--muted); font-size: 12px; }
+
+@media (pointer: coarse) {
+  .interpretation-marker,
+  .word-meaning-trigger.interpretation-marker,
+  .annotation-discovery,
+  .annotation-discovery-dialog button { min-height: 44px; }
+}
+
+.detail-floating-nav {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 0;
+  padding: 0;
+  pointer-events: auto;
+}
+
+.detail-nav-arrow {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--accent-dark);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.7;
+  transition: background 140ms ease, opacity 140ms ease;
+}
+
+.detail-nav-arrow:hover {
+  background: var(--panel-alt);
+  opacity: 1;
+}
+
+.detail-nav-arrow:disabled {
+  cursor: default;
+  opacity: 0.25;
+}
+
+.detail-context {
+  position: relative;
+  z-index: 20;
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  /* Reserve reading space within the bounded work area even at high zoom.
+     The context can scroll independently without hiding any actions. */
+  max-height: min(200px, 34dvh, 45%);
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 12px;
+  background: var(--panel);
+}
+
+.detail-context[hidden] {
+  display: none;
+}
+
+.verse-context-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin: 4px 0 14px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-alt);
+}
+
+.detail-context .verse-context-tabs {
+  margin: 0;
+}
+
+.verse-context-tabs.panel-context-navigation {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 6px;
+  overflow: visible;
+}
+
+.panel-context-summary {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel-context-groups {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.panel-context-group {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.panel-context-scope-head {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.panel-context-scope-label {
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.panel-context-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.verse-context-tab {
+  min-height: 32px;
+  max-width: 100%;
+  padding: 4px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
+  text-align: center;
+  box-shadow: none;
+}
+
+.verse-context-tab:hover {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: none;
+}
+
+.verse-context-tab.active,
+.verse-context-tab[aria-current="page"] {
+  border-color: var(--accent);
+  background: var(--panel-alt);
+  color: var(--accent-dark);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.verse-context-tab.active:disabled {
+  cursor: default;
+  opacity: 1;
+  border-color: var(--accent);
+  background: var(--panel-alt);
+  color: var(--accent-dark);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.verse-context-tab:focus-visible,
+.detail-nav-arrow:focus-visible,
+.word-meaning-trigger:focus-visible,
+.word-meaning-badge:focus-visible,
+.word-meaning-option:focus-visible,
+.study-marks-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.verse-context-favorite-button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.verse-context-favorite-button.active,
+.verse-context-favorite-button:hover,
+.verse-context-favorite-button:focus-visible {
+  background: var(--panel);
+  color: var(--accent-dark);
+}
+
+.study-marks-trigger {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.verse-context-tabs.panel-context-navigation .study-marks-trigger {
+  width: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  background: transparent;
+  box-shadow: none;
+}
+
+.study-marks-trigger[aria-haspopup="dialog"][aria-expanded="true"] {
+  border-color: var(--accent);
+  background: var(--panel-alt);
+  color: var(--accent-dark);
+}
+
+.scope-mark-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-width: 0;
+  padding-inline: 8px;
+}
+
+.study-marks-trigger-label {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.study-marks-icon {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.icon-definitions {
+  display: none;
+}
+
+.study-marks-count {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  min-width: 13px;
+  padding: 0 2px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+}
+
+.strong-detail [data-strong-section-active="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.target-tag-picker-menu[data-menu-boundary="detail-pane"] .tag-picker-popover {
+  top: 100%;
+  max-width: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.contained-target-tag-picker {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tag-picker-custom {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+
+.tag-picker-custom > summary {
+  cursor: pointer;
+  color: var(--accent-dark);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.custom-tag-form.compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem auto;
+  gap: 6px;
+  margin-top: 6px;
+  align-items: end;
+}
+
+.word-meaning-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.word-meaning-trigger {
+  min-height: 32px;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.verse-context-tabs.panel-context-navigation .word-meaning-trigger {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.word-meaning-trigger:hover,
+.word-meaning-trigger[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent-dark);
+}
+
+.word-meaning-badge-host:empty {
+  display: none;
+}
+
+.word-meaning-badge {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 132px;
+  min-height: 32px;
+  overflow: hidden;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-alt);
+  color: var(--accent-dark);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.word-meaning-menu {
+  position: fixed;
+  z-index: 120;
+  display: grid;
+  gap: 10px;
+  max-height: min(420px, calc(100dvh - 24px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  text-align: left;
+}
+
+.word-meaning-menu[hidden] {
+  display: none;
+}
+
+.word-meaning-contained {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  color: var(--text);
+}
+
+.word-meaning-menu p,
+.word-meaning-contained p {
+  margin: 0;
+}
+
+.word-meaning-menu h5,
+.word-meaning-contained h5 {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.word-meaning-hint,
+.word-meaning-empty,
+.word-meaning-validation {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.word-meaning-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.word-meaning-option {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-alt);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.word-meaning-option:hover {
+  border-color: var(--accent);
+  background: var(--panel);
+}
+
+.word-meaning-choice-value {
+  display: block;
+  min-width: 0;
+}
+
+.word-meaning-choice-source {
+  display: block;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.word-meaning-other {
+  border-style: dashed;
+}
+
+.word-meaning-saved-actions,
+.word-meaning-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.word-meaning-saved-actions > span {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.word-meaning-custom-input {
+  width: 100%;
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-alt);
+  color: var(--text);
+  font: inherit;
+}
+
+.word-meaning-custom-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.interlinear-lazy-reader > .verse-context-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  background: var(--panel);
+}
+
+/* Keep compact mouse controls in the accepted 641–768 CSS-pixel zoom range. */
+@media (max-width: 640px), (hover: none), (pointer: coarse) {
+  .verse-context-tab,
+  .word-meaning-trigger,
+  .word-meaning-option,
+  .word-meaning-badge,
+  .word-meaning-save,
+  .word-meaning-cancel {
+    min-height: 44px;
+  }
+
+  .study-marks-trigger,
+  .verse-context-tabs.panel-context-navigation .study-marks-trigger {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .scope-mark-button {
+    width: auto;
+    min-height: 44px;
+  }
+
+  .detail-nav-arrow {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-nav-arrow {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .verse-context-tab.active,
+  .verse-context-tab[aria-current="page"] {
+    border-color: Highlight;
+    outline: 1px solid Highlight;
+  }
+}
