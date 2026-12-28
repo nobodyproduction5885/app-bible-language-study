@@ -27,7 +27,9 @@ npm ci --ignore-scripts
 npm run test:source
 ```
 
-The source suite checks the index generator syntax, reader settings, feature registry, platform adapters, annotations and backup round trips. The full `npm run test:static` suite also needs the study data, including the character catalog.
+The public suite checks search generation, character links, settings, desktop permissions, pack installation and rollback in memory, annotations and backup round trips. Search and character tests use fictional examples.
+
+For the full edition, start with `npm run test:edition-inputs`. This read-only check lists missing files and exits unsuccessfully when the study data or supporting inputs are absent. See the [offline guide](docs/SOURCE_SEARCH_GENERATION.md) before running `npm test`.
 
 Keep the licensed corpus and generated files in a separate offline copy with no remote. Corpus-dependent runs are outside this code-only edition.
 
