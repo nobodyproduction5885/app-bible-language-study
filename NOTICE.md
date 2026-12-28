@@ -1,6 +1,8 @@
-# Bundled Data Notice
+# Study corpus provenance and notices
 
-The bundled Bible and study data was prepared from the OpenBible.com
+**Scope.** This notice describes the separate data-bearing edition. This public repository excludes the study corpus, indexes and source manifest under `app/data/`. Paths to those resources below refer to a licensed offline build. The [MIT license](LICENSE) covers the application code. It does not supply rights to the corpus.
+
+In that edition, the bundled Bible and study data was prepared from the OpenBible.com
 downloadable application archive `openbible.zip` (SHA-256
 `5873f5a28ceb3cb760cc0dcaa9b9d28ffaf00595bad0c424b60c7f1ad56283fe`)
 and supplemental translation material in `bibles.xlsx`. The downloaded package
