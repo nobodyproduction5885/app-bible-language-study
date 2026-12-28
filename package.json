@@ -7,6 +7,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
+    "test:source": "node --check app/tools/generate-search-indexes.mjs && node tests/reader-settings.mjs && node tests/feature-registry.mjs && node tests/platform-contracts.mjs && node tests/user-annotation-contracts.mjs && node tests/portable-backup-roundtrip.mjs",
     "audit": "node ./app/tools/publish-audit.mjs",
     "audit:health": "node ./tests/integrity.mjs",
     "inventory:refresh": "node ./app/tools/refresh-package-inventory.mjs",

@@ -24,8 +24,10 @@ Use Node 24.18 or a compatible later 24.x release and npm. See [package scripts]
 
 ```sh
 npm ci --ignore-scripts
-node --check app/tools/generate-search-indexes.mjs
+npm run test:source
 ```
+
+The source suite checks the index generator syntax, reader settings, feature registry, platform adapters, annotations and backup round trips. The full `npm run test:static` suite also needs the study data, including the character catalog.
 
 Keep the licensed corpus and generated files in a separate offline copy with no remote. Corpus-dependent runs are outside this code-only edition.
 
