@@ -1,25 +1,36 @@
 # Bible Language Study
 
-Study biblical passages alongside language references and commentary.
+**Application** · Source under review
 
-## Source overview
+Inspect a Bible study interface for comparing texts and commentary. The licensed study corpus is supplied separately.
 
-The workspace includes `app/`, `src-tauri/`, `tests/`.
+[Current scope](docs/STATUS.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Notices](NOTICE.md)
 
-See `src-tauri/Cargo.toml` for dependencies and toolchain settings.
+## Try a small example
 
-This source snapshot is under review. Some assets, datasets and local configuration may be absent. The checks below cover selected components. Full runtime behavior remains unverified.
+Start with [`app/tools/generate-search-indexes.mjs`](app/tools/generate-search-indexes.mjs).
 
-## Local data
+Inspect the index inputs without attaching a live corpus. Read the [source notices](NOTICE.md) and [offline preparation guide](docs/SOURCE_SEARCH_GENERATION.md) before using separately licensed data.
 
-Keep personal workspaces, browser profiles, credentials, backups and exports outside this checkout. Use fictional test inputs. Review changes in a separate copy before sharing. Ignore rules cannot protect tracked files.
+## Scope and data
 
+This repository contains the code only. The study corpus and generated indexes are external inputs with separate rights and attribution requirements.
 
-## Source checks
+Use fictional inputs in a separate workspace. Keep credentials, personal data, exports and backups outside the checkout.
 
-- The desktop check used a separate study corpus. This code-only edition needs the matching licensed app/data directory and its notices. Use a separate offline copy without a remote for desktop builds. Keep the corpus, generated resources, private Git index and installers outside any public checkout. The public edition omits every file in app/data.
-- Check Rust with cargo check --locked --manifest-path src-tauri/Cargo.toml after preparing any desktop resources. This does not produce an installer.
+## Check the source
+
+Use Node 24.18 or a compatible later 24.x release and npm. See [package scripts](package.json) for the available checks. Start in a clean checkout at the repository root.
+
+```sh
+npm ci --ignore-scripts
+node --check app/tools/generate-search-indexes.mjs
+```
+
+Keep the licensed corpus and generated files in a separate offline copy with no remote. Corpus-dependent runs are outside this code-only edition.
+
+These checks cover selected components. See [validation boundaries](docs/STATUS.md) before using the results to assess a release.
 
 ## License
 
-MIT. See the root license file for the applicable terms. Third-party material retains its own terms.
+[MIT](LICENSE) applies to the original project material. Third-party components retain their own terms.
