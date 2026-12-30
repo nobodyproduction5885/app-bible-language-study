@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   public-boundary:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -32,7 +32,7 @@ jobs:
         run: python3 -I tests/public-boundary.py --gitleaks "$RUNNER_TEMP/gitleaks"
 
   reader-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
