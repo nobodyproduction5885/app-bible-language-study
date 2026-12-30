@@ -50,3 +50,19 @@ private-data/
 /.desktop-dist/
 *.exe
 *.msi
+
+# Local credentials, offline editions and generated desktop output
+.npmrc
+.netrc
+.pypirc
+*.p12
+*.ppk
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.xlsx
+*.jsonl
+/src-tauri/gen/
+/docs/source-review/
+/docs/study-sets/
