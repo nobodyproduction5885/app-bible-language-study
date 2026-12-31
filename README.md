@@ -27,7 +27,7 @@ npm run scripts:list
 npm run test:source
 ```
 
-The public suite needs no package installation. It checks search generation, character links, settings, desktop permissions, pack installation and rollback in memory, annotations and backup round trips. Search and character tests use fictional examples.
+The public suite needs no package installation. The desktop permission tests require Git on your PATH to check ignore rules in a temporary repository. The suite also checks search generation, character links, settings, pack installation and rollback in memory, annotations and backup round trips. Search and character tests use fictional examples.
 
 For an optional browser check with Microsoft Edge installed, run `npm ci --ignore-scripts` followed by `npm run test:interlinear:edge`. It saves a fictional word meaning and reopens the passage in a temporary browser profile.
 
