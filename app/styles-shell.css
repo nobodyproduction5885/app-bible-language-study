@@ -1,4 +1,57 @@
 /* App header, shared shell and bounded Detail pane; responsive and state rules stay with their owner. */
+#editionWelcome:not([hidden]) ~ :is(.app-header, .app-shell) {
+  display: none;
+}
+
+#editionWelcome:not([hidden]) {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 1rem;
+}
+
+.edition-card {
+  max-width: 35rem;
+  padding: clamp(1.25rem, 5vw, 2.75rem);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  box-shadow: var(--shadow);
+  line-height: 1.55;
+}
+
+.edition-card strong {
+  color: var(--accent-dark);
+  letter-spacing: .04em;
+}
+
+.edition-card h1 {
+  margin: .6em 0;
+  font: bold clamp(1.6rem, 5vw, 2.15rem)/1.2 Georgia, serif;
+  outline: none;
+}
+
+.edition-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding: .5rem 0 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.edition-actions a {
+  background: var(--accent-dark);
+  color: var(--panel);
+  border-radius: .4rem;
+  padding: .65rem 1rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.edition-actions a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
 .theme-option {
   display: grid;
   place-items: center;

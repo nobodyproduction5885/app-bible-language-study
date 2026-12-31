@@ -6,17 +6,22 @@ Inspect a Bible study interface for comparing texts and commentary. The licensed
 
 [Current scope](docs/STATUS.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Notices](NOTICE.md)
 
-## Try a small example
+## Try the fictional demo
 
-Start with [`app/tools/generate-search-indexes.mjs`](app/tools/generate-search-indexes.mjs).
+With Node 24.18 or a later 24.x release, run `npm run serve` from the repository root and open the local address printed in the terminal. No package installation or study edition is needed.
 
-Inspect the index inputs without attaching a live corpus. Read the [source notices](NOTICE.md) and [offline preparation guide](docs/SOURCE_SEARCH_GENERATION.md) before using separately licensed data.
+1. On **No study edition found**, choose **Try the fictional demo**.
+2. In *The Garden*, select **first light** to find its match in Edition A. Select **quiet** to see a word without a match.
+3. Select **water** to compare the Greek and Hebrew vocabulary examples. Use Tab and Enter to explore by keyboard.
+4. Choose **Back to reader** to leave. Stop the server with Ctrl+C.
+
+The demo is a read-only browser example. It does not open the study database or save selections. **Open My Data** opens the regular reader's local backup and recovery tools separately.
 
 ## Scope and data
 
 This repository contains the code only. The study corpus and generated indexes are external inputs with separate rights and attribution requirements.
 
-Use fictional inputs in a separate workspace. Keep credentials, personal data, exports and backups outside the checkout.
+Use fictional inputs for [search index experiments](app/tools/generate-search-indexes.mjs) in a separate workspace. Read the [source notices](NOTICE.md) and [offline preparation guide](docs/SOURCE_SEARCH_GENERATION.md) before using separately licensed data. Keep credentials, personal data, exports and backups outside the checkout.
 
 ## Check the source
 
@@ -29,7 +34,7 @@ npm run test:source
 
 The public suite needs no package installation. The desktop permission tests require Git on your PATH to check ignore rules in a temporary repository. The suite also checks search generation, character links, settings, pack installation and rollback in memory, annotations and backup round trips. Search and character tests use fictional examples.
 
-For an optional browser check with Microsoft Edge installed, run `npm ci --ignore-scripts` followed by `npm run test:interlinear:edge`. It saves a fictional word meaning and reopens the passage in a temporary browser profile.
+For optional browser checks with Microsoft Edge installed, run `npm ci --ignore-scripts`, then `npm run test:public-preview:edge` for the demo and `npm run test:interlinear:edge` to save and reopen a fictional word meaning. Both use temporary browser profiles.
 
 For the full edition, start with `npm run test:edition-inputs`. This read-only check lists missing files and exits unsuccessfully when the study data or supporting inputs are absent. See the [offline guide](docs/SOURCE_SEARCH_GENERATION.md) before running `npm test`. Some tools are absent from this checkout. The [command inventory](docs/STATUS.md#command-inventory) lists the gaps and explains when commands stop early.
 

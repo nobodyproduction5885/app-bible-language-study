@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'" />
+    <title>The Garden · Fictional demo · Bible Reader</title>
+    <link rel="stylesheet" href="./reader.css" />
+    <script type="module" src="./reader.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="../index.html">← Back to reader</a>
+      <strong>Fictional demo</strong>
+    </header>
+    <main>
+      <h1>The Garden</h1>
+      <p>Compare two versions of an invented story. Select an underlined word to see how the wording changes.</p>
+      <div class="editions">
+        <section aria-labelledby="first">
+          <h2 id="first">Edition A</h2>
+          <p>At <span><button data-word="dawn">dawn</button>,</span> Lina carries <button data-word="water">water</button> to the <span><button data-word="garden">garden</button>.</span></p>
+        </section>
+        <section aria-labelledby="second">
+          <h2 id="second">Edition B</h2>
+          <p>At <span><button data-word="dawn">first light</button>,</span> Lina carries <button data-word="water">water</button> to the <button data-word="quiet">quiet</button> <span><button data-word="garden">garden</button>.</span></p>
+        </section>
+      </div>
+      <section class="study" aria-live="polite" aria-atomic="true">
+        <h2>Word study</h2>
+        <h3 id="word"></h3>
+        <p id="comparison"></p>
+        <dl>
+          <div><dt>Greek</dt><dd lang="grc" dir="ltr"></dd></div>
+          <div><dt>Hebrew</dt><dd lang="he" dir="rtl"></dd></div>
+        </dl>
+      </section>
+      <footer>This fictional passage is for practice only. The vocabulary examples are independent of any Scripture edition. Nothing is saved.</footer>
+    </main>
+  </body>
+</html>

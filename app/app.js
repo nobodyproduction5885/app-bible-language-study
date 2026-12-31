@@ -9,7 +9,6 @@ import {
   loadBookCrossrefs,
   loadBookInterlinear,
   loadBookOutline,
-  loadManifest,
   loadReaderCoreBookData,
   translationCanLoadBook,
   configurePhysicalPackResolver,
@@ -17,7 +16,8 @@ import {
   invalidatePhysicalPackData,
 } from "./src/data-service.js";
 import { createPhysicalPackManager } from "./src/physical-pack-manager.js";
-import { PHYSICAL_PACK_SNAPSHOT_EVENT, validateDistributionManifest } from "./src/physical-pack-contract.js";
+import { PHYSICAL_PACK_SNAPSHOT_EVENT } from "./src/physical-pack-contract.js";
+import { loadReaderEdition } from "./src/reader-startup.js";
 import { createDetailViews } from "./src/detail-views.js";
 import {
   beginDetailIntent,
@@ -1885,7 +1885,7 @@ function bindEvents() {
   window.addEventListener("hashchange", handleHashChange);
 }
 
-async function init() {
+async function initializeWorkspace() {
   if (platform.kind === "browser") installPassageWriteupUnloadGuard(window);
   await initStores(state, platform.userStorage);
   ctx.readerCitationUI = await createReaderCitationUI(ctx, platform.userStorage);
@@ -1895,12 +1895,46 @@ async function init() {
     setStatus("User data changed in another tab");
   });
   bindEvents();
+}
+
+function showEditionWelcome() {
+  const welcome = document.getElementById("editionWelcome");
+  welcome.hidden = false;
+  document.getElementById("editionTitle").focus();
+  document.getElementById("retryEdition").addEventListener("click", () => window.location.reload());
+  const recover = document.getElementById("recoverStudy");
+  recover.addEventListener("click", async () => {
+    recover.disabled = true;
+    try {
+      await initializeWorkspace();
+    } catch {
+      document.getElementById("recoveryError").textContent = "Could not open My Data. Reload to try again.";
+      return;
+    }
+    welcome.hidden = true;
+    els.title.textContent = "Study edition unavailable";
+    els.content.textContent = "Restore the offline edition and reload to read passages.";
+    setStatus("No study edition");
+    els.showMyData.focus();
+    els.showMyData.click();
+  });
+}
+
+async function init() {
+  // The desktop runtime restores its route before reading packaged data.
+  const browser = platform.kind === "browser";
+  if (!browser) await initializeWorkspace();
   try {
-    state.manifest = await loadManifest();
-    [state.packageManifest, state.distributionManifest] = await Promise.all([
-      platform.data.fetchJson("./data/package-manifest.json"),
-      platform.data.fetchJson("./data/distribution-manifest.json").then(validateDistributionManifest),
-    ]);
+    try {
+      const edition = await loadReaderEdition(platform);
+      if (!edition) return showEditionWelcome();
+      Object.assign(state, edition);
+    } catch (error) {
+      // Preserve access to backup and recovery on other loading failures.
+      if (browser) await initializeWorkspace();
+      throw error;
+    }
+    if (browser) await initializeWorkspace();
     try {
       let verificationDelayMs = Number(globalThis.__BIBLEAPP_TEST_PHYSICAL_PACK_VERIFICATION_DELAY_MS__ || 0);
       state.physicalPackManager = createPhysicalPackManager({
