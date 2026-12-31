@@ -55,7 +55,11 @@ The [public regressions](../tests/analysis-source.test.mjs) use temporary fictio
 
 Use an authorized offline copy with no Git remote for a full edition. Keep the application closed while replacing staged output. Allow space for both the current build and the new one.
 
-`npm run desktop:prepare` writes and verifies a new frontend and resource directory under `.local-state/desktop-staging`. It keeps previous output until it has verified both replacements. A write failure leaves the existing build in place. If replacement or final verification fails, the tool tries to reverse the directory moves.
+`npm run desktop:prepare` claims `.local-state/desktop-staging` before reading the files to stage. A second preparation stops while the first holds that workspace. If inputs change during preparation, wait for the current run to finish and run preparation again.
+
+The tool writes and verifies both new directories in the workspace before replacing the current build. A write failure leaves the existing build in place. If replacement or final verification fails, the tool tries to reverse the directory moves.
+
+If staging and cleanup both fail, the error report includes both causes. If only cleanup fails, the new build is installed and verified. In both cases the command exits unsuccessfully so automated builds stop for recovery.
 
 The two directories move separately. An abrupt shutdown or a blocked rollback can leave staging incomplete. If the workspace remains, preparation and `npm run desktop:prepare:check` stop to protect it.
 

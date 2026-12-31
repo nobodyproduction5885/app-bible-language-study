@@ -237,9 +237,13 @@ async function writeCandidate(entries, inventory, directories) {
   await fs.writeFile(path.join(directories.frontend, INVENTORY_NAME), inventory, { flag: "wx" });
 }
 
-async function prepare(entries, inventory) {
-  for (const destination of Object.values(OUTPUTS)) await destinationExists(destination);
-  if (!await destinationExists(STATE)) await fs.mkdir(STATE, { mode: 0o700 });
+async function claimWorkspace() {
+  try {
+    await fs.mkdir(STATE, { mode: 0o700 });
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    await destinationExists(STATE);
+  }
   // Exclusive creation prevents two writers from sharing backups or deleting a previous run.
   try {
     await fs.mkdir(WORKSPACE, { mode: 0o700 });
@@ -247,7 +251,25 @@ async function prepare(entries, inventory) {
     if (error.code === "EEXIST") fail(BUSY);
     throw error;
   }
+}
 
+async function cleanupWorkspace(stagingError) {
+  try {
+    await fs.rm(WORKSPACE, { recursive: true });
+  } catch (cleanupError) {
+    const recovery = "Preserve .local-state/desktop-staging for recovery. See docs/STATUS.md.";
+    if (stagingError) {
+      throw new AggregateError([stagingError, cleanupError],
+        "Desktop staging and workspace cleanup both failed. " + recovery);
+    }
+    throw new Error("Desktop build installed and verified, but workspace cleanup failed. " + recovery,
+      { cause: cleanupError });
+  }
+}
+
+async function prepare() {
+  // Claim the workspace before collecting inputs so a delayed writer cannot replace a newer build.
+  await claimWorkspace();
   const candidate = {
     frontend: path.join(WORKSPACE, "next-frontend"),
     resource: path.join(WORKSPACE, "next-resource"),
@@ -258,8 +280,11 @@ async function prepare(entries, inventory) {
     undo.push([to, from]);
   }
 
-  let preserve = false;
+  let inventory;
   try {
+    for (const destination of Object.values(OUTPUTS)) await destinationExists(destination);
+    const entries = await expectedEntries();
+    inventory = inventoryBytes(entries);
     await writeCandidate(entries, inventory, candidate);
     await verify(entries, inventory, candidate);
     for (const [placement, destination] of Object.entries(OUTPUTS)) {
@@ -280,26 +305,34 @@ async function prepare(entries, inventory) {
       }
     }
     if (failures.length) {
-      preserve = true;
       throw new AggregateError([error, ...failures],
         "Desktop staging rollback incomplete. Preserve .local-state/desktop-staging for recovery.");
     }
+    await cleanupWorkspace(error);
     throw error;
-  } finally {
-    if (!preserve) await fs.rm(WORKSPACE, { recursive: true });
   }
+  // Once verified, a cleanup error must not trigger rollback of the installed build.
+  await cleanupWorkspace();
+  return inventory;
 }
 
-const entries = await expectedEntries();
-const inventory = inventoryBytes(entries);
-if (CHECK_ONLY) {
+async function assertIdle() {
   if (await destinationExists(STATE) && await destinationExists(WORKSPACE)) fail(BUSY);
+}
+
+async function check() {
+  await assertIdle();
+  const entries = await expectedEntries();
+  const inventory = inventoryBytes(entries);
+  await assertIdle();
   for (const destination of Object.values(OUTPUTS)) {
     if (!await destinationExists(destination)) fail("a staged desktop destination is absent; run desktop:prepare first.");
   }
   await verify(entries, inventory, OUTPUTS);
-} else {
-  await prepare(entries, inventory);
+  await assertIdle();
+  return inventory;
 }
+
+const inventory = CHECK_ONLY ? await check() : await prepare();
 const summary = JSON.parse(inventory.toString("utf8"));
 console.log(`DESKTOP_FRONTEND ${CHECK_ONLY ? "CHECK" : "PREPARE"}=PASS files=${summary.fileCount} bytes=${summary.logicalBytes} frontendBytes=${summary.frontendBytes} resourceBytes=${summary.resourceBytes}`);

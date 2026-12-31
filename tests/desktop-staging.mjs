@@ -10,6 +10,7 @@ import { createGitFixture } from "./helpers/git-fixture.mjs";
 const tool = "app/tools/prepare-desktop-frontend.mjs";
 const frontend = ".desktop-dist/";
 const resources = ".desktop-resources/";
+const workspace = ".local-state/desktop-staging";
 const inventory = frontend + "desktop-inventory.json";
 const packagePath = "app/data/package-manifest.json";
 const csp = "connect-src 'self' ipc: http://ipc.localhost";
@@ -50,6 +51,7 @@ async function stagingFixture(t) {
     if (result.error) throw result.error;
     assert.equal(result.status, expectedError ? 1 : 0, result.stderr);
     if (expectedError) assert.match(result.stderr, expectedError);
+    return result;
   }
   return { cwd, files, read, put, run };
 }
@@ -98,7 +100,7 @@ test("check mode reports modified and unexpected files without repairing them", 
 });
 
 test("unavailable or unsafe package paths fail before replacing existing output", async t => {
-  const { read, put, run } = await stagingFixture(t);
+  const { cwd, read, put, run } = await stagingFixture(t);
   put(inventory, "previous");
   for (const [path, error] of [
     ["data/untracked.json", /omitted asset path/],
@@ -108,6 +110,7 @@ test("unavailable or unsafe package paths fail before replacing existing output"
     put(packagePath, JSON.stringify({ feature_packs: [{ paths: [path] }] }));
     run([], error);
     assert.equal(read(inventory), "previous");
+    assert.equal(existsSync(join(cwd, workspace)), false);
   }
 });
 
@@ -131,7 +134,71 @@ test("a file in place of the resource directory leaves both destinations intact"
   assert.equal(read(inventory), "previous");
 });
 
-const workspace = ".local-state/desktop-staging";
+test("a second writer cannot stage a newer revision during the first input read", async t => {
+  const { read, run } = await stagingFixture(t);
+  // Start the competing process at a known point without relying on sleep or scheduling.
+  run([], undefined, `
+    import { spawnSync } from "node:child_process";
+    import { promises as fs } from "node:fs";
+    import { resolve } from "node:path";
+    const read = fs.readFile;
+    fs.readFile = async (file, ...args) => {
+      const bytes = await read(file, ...args);
+      if (file === resolve("app/app.js")) {
+        fs.readFile = read;
+        await fs.writeFile(file, "// newer revision");
+        const other = spawnSync(process.execPath, [process.argv[1]], { encoding: "utf8", windowsHide: true });
+        if (other.error) throw other.error;
+        await fs.writeFile("competitor.json", JSON.stringify({ status: other.status, error: other.stderr }));
+      }
+      return bytes;
+    };
+  `);
+  const other = JSON.parse(read("competitor.json"));
+  assert.equal(other.status, 1, other.error);
+  assert.match(other.error, /active or interrupted/);
+  run();
+  run(["--check"]);
+  assert.equal(read(frontend + "app.js"), "// newer revision");
+});
+
+const blockCleanup = `
+  import { promises as fs } from "node:fs";
+  import { basename } from "node:path";
+  const remove = fs.rm;
+  fs.rm = async (path, ...args) => {
+    if (basename(path) === "desktop-staging") throw new Error("simulated cleanup lock");
+    return remove(path, ...args);
+  };
+`;
+
+test("a cleanup failure preserves the staging error and explains recovery", async t => {
+  const { read, run } = await stagingFixture(t);
+  run();
+  const original = read(inventory);
+  const result = run([], /simulated disk full/, blockCleanup + `
+    fs.writeFile = async () => { throw new Error("simulated disk full"); };
+  `);
+  assert.match(result.stderr, /simulated cleanup lock/);
+  assert.match(result.stderr, /Preserve \.local-state\/desktop-staging for recovery/);
+  assert.doesNotMatch(result.stderr, /installed and verified/);
+  assert.equal(read(inventory), original);
+  run([], /active or interrupted/);
+});
+
+test("cleanup failure after verification identifies the installed build and retained backup", async t => {
+  const { put, read, run } = await stagingFixture(t);
+  run();
+  const original = read(inventory);
+  put("app/app.js", "// updated build");
+  const result = run([], /installed and verified/, blockCleanup);
+  assert.match(result.stderr, /simulated cleanup lock/);
+  assert.match(result.stderr, /Preserve \.local-state\/desktop-staging for recovery/);
+  assert.doesNotMatch(result.stdout, /PREPARE=PASS/);
+  assert.equal(read(frontend + "app.js"), "// updated build");
+  assert.equal(read(workspace + "/previous-frontend/desktop-inventory.json"), original);
+  run(["--check"], /active or interrupted/);
+});
 
 test("a failed write preserves the last verified build and allows a retry", async t => {
   const { cwd, read, run } = await stagingFixture(t);
@@ -227,6 +294,7 @@ test("active or interrupted staging is left untouched by prepare and check", asy
   run();
   const original = read(inventory);
   put(workspace + "/marker", "keep");
+  put(packagePath, "invalid input must not be parsed while busy");
   for (const args of [[], ["--check"]]) {
     run(args, /active or interrupted/);
     assert.equal(read(workspace + "/marker"), "keep");
