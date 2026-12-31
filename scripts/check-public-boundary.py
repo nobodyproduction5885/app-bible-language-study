@@ -10,7 +10,7 @@ import tempfile
 
 PRIVATE_DIRS = set("""
 .private .local .data .secrets .local-state .personal .private-corpus
-.local-workspace .local-data .user-data private-data exports backups captures
+.local-workspace .local-data .user-data user-data private-data exports backups captures
 screenshots recordings .desktop-resources .desktop-dist node_modules target dist
 """.split())
 PRIVATE_FILES = """
@@ -74,7 +74,13 @@ def check_tree(commit, seen, reader):
                 obj = json.loads(data)
             except (ValueError, UnicodeError):
                 continue
-            if isinstance(obj, dict) and obj.get("kind") == "bibleapp:user-data":
+            if not isinstance(obj, dict):
+                continue
+            # Tauri StoreEnvelope files can contain notes or nested import backups.
+            if (obj.get("profile_id") in ("stable", "lab")
+                    and {"schema_version", "store_id", "updated_unix_ms", "value"} <= obj.keys()):
+                stop("A native study profile was found.")
+            if obj.get("kind") == "bibleapp:user-data":
                 stop("An exported study backup was found.")
 
 
@@ -108,11 +114,11 @@ def push_tips():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["index", "push", "history"])
+    parser.add_argument("mode", choices=["index", "push", "head", "history"])
     parser.add_argument("--gitleaks", default="gitleaks")
     args = parser.parse_args()
     seen = set()
-    tips = {"history": ["--all"], "index": [None]}.get(args.mode)
+    tips = {"history": ["--all"], "head": ["HEAD"], "index": [None]}.get(args.mode)
     if tips is None:
         tips = list(push_tips())
     for tip in set(tips):

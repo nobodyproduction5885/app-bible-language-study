@@ -23,6 +23,8 @@ python -I scripts/install-public-hooks.py
 
 The installer places a reviewed copy in the clone's Git hooks directory. It leaves unrelated hooks alone and stops for a custom hooks path or conflicting hook. Reinstall after reviewing updates to these scripts. The pre-commit hook checks the index, including force-added files. The pre-push hook refuses updates to main and checks the history of each pushed tip, including deleted files in earlier commits.
 
-The checks reject known private paths, study backups, databases, ZIP files, links, submodules, files over 2 MiB and potential secrets. Review unexpected rejections locally. If a secret was shared, revoke or rotate it first and follow [SECURITY.md](SECURITY.md). Do not paste scanner output into a public discussion.
+CI checks the tested commit and its ancestors with the `head` command. Use `history` for a separate audit across all local refs, including unrelated branches.
+
+The checks reject known private paths, desktop profile records, study backups, databases, ZIP files, links, submodules, files over 2 MiB and potential secrets. Review unexpected rejections locally. If a secret was shared, revoke or rotate it first and follow [SECURITY.md](SECURITY.md). Do not paste scanner output into a public discussion.
 
 Inspect `git diff --cached` and the full outgoing commit range yourself. These checks cannot determine redistribution rights or recognize every kind of personal information. Local hooks can be bypassed. GitHub Actions checks content only after it has reached GitHub.

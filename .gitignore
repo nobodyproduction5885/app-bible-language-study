@@ -42,6 +42,7 @@ private-data/
 .local-workspace/
 .local-data/
 .user-data/
+user-data/
 *.sqlite-wal
 *.sqlite-shm
 

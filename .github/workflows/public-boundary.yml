@@ -26,8 +26,8 @@ jobs:
             --output scanner.tar.gz
           echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  scanner.tar.gz' | sha256sum --check -
           tar -xzf scanner.tar.gz gitleaks
-      - name: Check tracked content and reachable history
-        run: python3 -I scripts/check-public-boundary.py history --gitleaks "$RUNNER_TEMP/gitleaks"
+      - name: Check the candidate and its full ancestry
+        run: python3 -I scripts/check-public-boundary.py head --gitleaks "$RUNNER_TEMP/gitleaks"
       - name: Exercise commit and push checks with fictional data
         run: python3 -I tests/public-boundary.py --gitleaks "$RUNNER_TEMP/gitleaks"
 

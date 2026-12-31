@@ -1,5 +1,6 @@
 """Exercise actual Git hooks against disposable, local-only Git repositories."""
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -57,7 +58,29 @@ def main():
         git("push", "origin", "main", rejected="topic branch")
         git("push", "origin", "unsafe", rejected="possible secret")
         git("switch", "-c", "safe")
+        # The unrelated unsafe branch must not fail the candidate check.
+        def check_head(should_pass):
+            result = subprocess.run([sys.executable, "-I", str(ROOT / "scripts/check-public-boundary.py"),
+                                     "head", "--gitleaks", scanner], cwd=work, env=env,
+                                    text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if should_pass and result.returncode:
+                raise AssertionError("A different branch blocked the clean candidate")
+            if not should_pass and (not result.returncode or "possible secret" not in result.stdout):
+                raise AssertionError("Deleted fixture in candidate history went undetected")
+
+        check_head(True)
+        git("switch", "unsafe")
+        check_head(False)
+        git("switch", "safe")
+        def native(profile, store):
+            return json.dumps({"schema_version": 1, "profile_id": profile, "store_id": store,
+                               "updated_unix_ms": 1, "value": {"example": "fiction"}}).encode()
+
         for name, content, reason in [
+            ("user-data/stable/workspace.json", b"{}", "private or generated"),
+            ("copy/user-data/lab/importBackups.json", b"{}", "private or generated"),
+            ("copied.txt", native("stable", "workspace"), "native study profile"),
+            ("copy.json", native("lab", "importBackups"), "native study profile"),
             ("app/data/a.json", b"{}", "private or generated"),
             ("Exports/entry.txt", b"fiction", "private or generated"),
             (".env.production", b"fixture", "credential, archive"),
