@@ -4,10 +4,11 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { editionRoot, parseDesktopJson, readEdition } from "../../scripts/desktop-edition.mjs";
 
 const execFileAsync = promisify(execFile);
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const APP_ROOT = path.join(REPO_ROOT, "app");
+const EDITION = process.env.BIBLEAPP_DESKTOP_EDITION;
 const OUTPUTS = {
   frontend: path.join(REPO_ROOT, ".desktop-dist"),
   resource: path.join(REPO_ROOT, ".desktop-resources"),
@@ -135,8 +136,10 @@ function desktopHtml(source) {
 }
 
 async function expectedEntries() {
+  const external = EDITION === undefined ? null : editionRoot(REPO_ROOT, EDITION);
   const entries = [];
   for (const entry of await trackedFiles()) {
+    if (external && /^data\//i.test(entry.outputPath)) fail("external and tracked resources cannot be combined.");
     const sourcePath = path.join(REPO_ROOT, entry.trackedPath);
     await assertNoLinkInPath(sourcePath);
     const stat = await fs.lstat(sourcePath);
@@ -151,15 +154,27 @@ async function expectedEntries() {
       sha256: createHash("sha256").update(bytes).digest("hex"),
     });
   }
+  if (external) {
+    entries.push(...readEdition(external, entries));
+    entries.sort((left, right) => left.path.localeCompare(right.path));
+  }
   const present = new Set(entries.map((entry) => entry.path));
   for (const required of REQUIRED_ASSETS) if (!present.has(required)) fail(`required runtime asset is missing: ${required}`);
 
-  const packageManifest = JSON.parse(await fs.readFile(path.join(APP_ROOT, "data/package-manifest.json"), "utf8"));
+  let packageManifest;
+  for (const entry of entries) {
+    if (entry.placement !== "resource" || !entry.path.toLowerCase().endsWith(".json")) continue;
+    const parsed = parseDesktopJson(entry.bytes);
+    if (entry.path === "data/package-manifest.json") packageManifest = parsed;
+  }
+  if (!packageManifest || typeof packageManifest !== "object" || Array.isArray(packageManifest)) {
+    fail("expected a package manifest object.");
+  }
   for (const featurePack of packageManifest.feature_packs || []) {
     for (const requestedPath of featurePack.paths || []) {
       const stagedPrefix = assertSafeRelative(String(requestedPath), "package path");
       if (![...present].some((candidate) => candidate === stagedPrefix || candidate.startsWith(`${stagedPrefix}/`))) {
-        fail(`package manifest requests an omitted asset path: ${requestedPath}`);
+        fail("package manifest requests an omitted asset path.");
       }
     }
   }

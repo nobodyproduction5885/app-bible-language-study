@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
 import test from "node:test";
 import { STYLE_LOAD_ORDER } from "../app/tools/stylesheet-ownership.mjs";
 import { createGitFixture } from "./helpers/git-fixture.mjs";
@@ -15,8 +16,9 @@ const inventory = frontend + "desktop-inventory.json";
 const packagePath = "app/data/package-manifest.json";
 const csp = "connect-src 'self' ipc: http://ipc.localhost";
 
-async function stagingFixture(t) {
+async function stagingFixture(t, edition) {
   const { cwd, env, git } = await createGitFixture(t);
+  delete env.BIBLEAPP_DESKTOP_EDITION;
   const read = file => readFileSync(join(cwd, file), "utf8");
   function put(file, text) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
@@ -29,19 +31,30 @@ async function stagingFixture(t) {
     "app/src/platform/application-platform.js", "app/src/platform/tauri-bridge.js",
     "app/src/platform/tauri-platform.js", "app/schemas/distribution-manifest.schema.json",
   ];
-  for (const file of [tool, ...files]) put(file, readFileSync(new URL("../" + file, import.meta.url)));
-  put(packagePath, JSON.stringify({ feature_packs: [{ paths: ["data/fiction"] }] }));
-  files.push(packagePath);
-  for (const name of ["manifest", "distribution-manifest", "source-manifest", "text-editions", "fiction/sample"]) {
-    const file = "app/data/" + name + ".json";
-    put(file, JSON.stringify({ fixture: name }));
-    files.push(file);
+  for (const file of [tool, "scripts/desktop-edition.mjs", ...files]) {
+    put(file, readFileSync(new URL("../" + file, import.meta.url)));
   }
-  put("app/data/physical-pack-fixtures/sample.json", "{}");
-  put("app/data/physical-pack-scenarios.json", "{}");
+  if (edition) {
+    env.BIBLEAPP_DESKTOP_EDITION = edition;
+    for (const file of ["package.json", "scripts/check-inputs.mjs", "scripts/npm-scripts.mjs", "scripts/edition-inputs.mjs"]) {
+      put(file, readFileSync(new URL("../" + file, import.meta.url)));
+    }
+  } else {
+    put(packagePath, JSON.stringify({ feature_packs: [{ paths: ["data/fiction"] }] }));
+    files.push(packagePath);
+    for (const name of ["manifest", "distribution-manifest", "source-manifest", "text-editions", "fiction/sample"]) {
+      const file = "app/data/" + name + ".json";
+      put(file, JSON.stringify({ fixture: name }));
+      files.push(file);
+    }
+    put("app/data/physical-pack-fixtures/sample.json", "{}");
+    put("app/data/physical-pack-scenarios.json", "{}");
+  }
   git("add", "--", "app", "LICENSE", "NOTICE.md");
-  put("app/data/untracked.json", "{}");
-  put("app/src/untracked.js", "");
+  if (!edition) {
+    put("app/data/untracked.json", "{}");
+    put("app/src/untracked.js", "");
+  }
 
   function run(args = [], expectedError, preload) {
     // Simulate I/O failures in the disposable child process only.
@@ -53,8 +66,159 @@ async function stagingFixture(t) {
     if (expectedError) assert.match(result.stderr, expectedError);
     return result;
   }
-  return { cwd, files, read, put, run };
+  return { cwd, env, files, git, read, put, run };
 }
+
+async function externalFixture(t) {
+  const source = await stagingFixture(t);
+  source.run();
+  const edition = mkdtempSync(join(tmpdir(), "fictional edition-"));
+  t.after(() => rmSync(edition, { recursive: true, force: true }));
+  const reviewed = source.read(inventory);
+  cpSync(join(source.cwd, resources, "data"), join(edition, "data"), { recursive: true });
+  const update = text => writeFileSync(join(edition, "desktop-inventory.json"), text);
+  update(reviewed);
+  // Match the new bytes in the inventory so these tests exercise decoding, not a hash mismatch.
+  function replaceResource(path, bytes) {
+    const manifest = JSON.parse(reviewed);
+    const item = manifest.files.find(entry => entry.path === path);
+    manifest.logicalBytes += bytes.length - item.bytes;
+    manifest.resourceBytes += bytes.length - item.bytes;
+    item.bytes = bytes.length;
+    item.sha256 = createHash("sha256").update(bytes).digest("hex");
+    writeFileSync(join(edition, path), bytes);
+    update(JSON.stringify(manifest));
+  }
+  const target = await stagingFixture(t, edition);
+  function guard(name) {
+    return spawnSync(process.execPath, ["scripts/check-inputs.mjs"], {
+      cwd: target.cwd, env: { ...target.env, npm_lifecycle_event: name }, windowsHide: true, encoding: "utf8",
+    });
+  }
+  return { ...target, edition, guard, reviewed, update, replaceResource };
+}
+
+function assertPrivateFailure(fixture, path, error) {
+  const original = fixture.read(inventory);
+  const staged = fixture.read(resources + path);
+  for (const args of [[], ["--check"]]) {
+    const { stdout, stderr } = fixture.run(args, error);
+    const output = stdout + stderr;
+    assert.doesNotMatch(output, /SAMPLE42/);
+    if (fixture.edition) assert.ok(!output.includes(basename(fixture.edition)));
+    assert.equal(fixture.read(inventory), original);
+    assert.equal(fixture.read(resources + path), staged);
+    assert.equal(existsSync(join(fixture.cwd, workspace)), false);
+  }
+}
+
+test("desktop staging rejects a BOM on a distribution manifest even with a matching hash", async t => {
+  const fixture = await externalFixture(t);
+  fixture.run();
+  const path = "data/distribution-manifest.json";
+  fixture.replaceResource(path, Buffer.from('\uFEFF{"SAMPLE42":true}'));
+  assertPrivateFailure(fixture, path, /byte-order mark/);
+});
+
+test("external package errors never print JSON excerpts or the edition directory", async t => {
+  const fixture = await externalFixture(t);
+  fixture.run();
+  const path = "data/package-manifest.json";
+  fixture.replaceResource(path, Buffer.from('\uFEFF{"SAMPLE42":true}'));
+  assertPrivateFailure(fixture, path, /byte-order mark/);
+  fixture.replaceResource(path, Buffer.from('{"SAMPLE42":'));
+  assertPrivateFailure(fixture, path, /invalid UTF-8 JSON/);
+  fixture.replaceResource(path, Buffer.concat([Buffer.from('{"SAMPLE42":"'), Buffer.from([0xff]), Buffer.from('"}')]));
+  assertPrivateFailure(fixture, path, /invalid UTF-8 JSON/);
+  fixture.replaceResource(path, Buffer.from('["SAMPLE42"]'));
+  assertPrivateFailure(fixture, path, /expected a package manifest object/);
+});
+
+test("tracked JSON follows the same BOM and package privacy rules", async t => {
+  const fixture = await stagingFixture(t);
+  fixture.run();
+  fixture.put(packagePath, '{"SAMPLE42":');
+  assertPrivateFailure(fixture, "data/package-manifest.json", /invalid UTF-8 JSON/);
+  fixture.put(packagePath, fixture.read(resources + "data/package-manifest.json"));
+  fixture.put("app/data/fiction/sample.json", '\uFEFF{"SAMPLE42":true}');
+  assertPrivateFailure(fixture, "data/fiction/sample.json", /byte-order mark/);
+  const valid = '{"text":"a\uFEFFb"}';
+  fixture.put("app/data/fiction/sample.json", valid);
+  fixture.run();
+  fixture.run(["--check"]);
+  assert.equal(fixture.read(resources + "data/fiction/sample.json"), valid);
+});
+
+test("the external inventory requires BOM-free UTF-8 JSON", async t => {
+  const fixture = await externalFixture(t);
+  fixture.run();
+  fixture.update("\uFEFF" + fixture.reviewed);
+  assertPrivateFailure(fixture, "data/manifest.json", /byte-order mark/);
+});
+
+test("a reviewed external edition reproduces the staged build without tracking study files", async t => {
+  const { cwd, git, read, run, reviewed, guard } = await externalFixture(t);
+  for (const name of ["desktop:prepare", "desktop:prepare:check"]) {
+    const result = guard(name);
+    assert.equal(result.status, 0, result.stderr);
+  }
+  assert.equal(guard("analysis:generate").status, 1, "other offline tasks still need their own inputs");
+  run();
+  run(["--check"]);
+  assert.equal(read(inventory), reviewed);
+  assert.equal(git("ls-files", "--", "app/data"), "");
+  assert.equal(existsSync(join(cwd, "app/data")), false);
+  assert.equal(existsSync(join(cwd, frontend, "data")), false);
+});
+
+test("unreviewed files, missing inputs and byte changes cannot replace a verified build", async t => {
+  const { run, read, edition, guard } = await externalFixture(t);
+  run();
+  const original = read(inventory);
+  const sample = join(edition, "data/fiction/sample.json");
+  const text = readFileSync(sample, "utf8");
+  writeFileSync(sample, text.replace("fiction", "changed"));
+  run([], /hash mismatch/);
+  run(["--check"], /hash mismatch/);
+  writeFileSync(sample, text);
+  rmSync(join(edition, "data/manifest.json"));
+  assert.equal(guard("desktop:prepare").status, 1);
+  run([], /missing resource/);
+  writeFileSync(join(edition, "data/extra.json"), "{}");
+  run([], /unexpected resource/);
+  assert.equal(read(inventory), original);
+  assert.equal(read(resources + "data/fiction/sample.json"), text);
+});
+
+test("external inventory rejects unreviewed notices, ambiguous names and unsafe paths", async t => {
+  const { run, reviewed, update } = await externalFixture(t);
+  for (const [change, error] of [
+    [files => { files.find(f => f.path === "NOTICE.md").sha256 = "0".repeat(64); }, /notices differ/],
+    [files => { files.find(f => f.path === "LICENSE").path = "different"; }, /include LICENSE/],
+    [files => { files.find(f => f.placement === "resource").path = "data/../outside.json"; }, /invalid resource path/],
+    [files => { files.find(f => f.path === "data/text-editions.json").path = "data/MANIFEST.json"; }, /duplicate or invalid/],
+  ]) {
+    const manifest = JSON.parse(reviewed);
+    change(manifest.files);
+    update(JSON.stringify(manifest));
+    run([], error);
+  }
+});
+
+test("external staging requires a separate offline checkout, no mixed sources and no links", async t => {
+  const { cwd, edition, env, git, guard, put, run } = await externalFixture(t);
+  git("remote", "add", "origin", "https://example.invalid/fiction.git");
+  assert.equal(guard("desktop:prepare").status, 1);
+  run([], /without Git remotes/);
+  git("remote", "remove", "origin");
+  env.BIBLEAPP_DESKTOP_EDITION = cwd;
+  run([], /separate from the checkout/);
+  env.BIBLEAPP_DESKTOP_EDITION = edition;
+  symlinkSync(cwd, join(edition, "data/linked"), process.platform === "win32" ? "junction" : "dir");
+  run([], /unexpected resource|links/);
+  put("app/data/manifest.json", "{}");
+  run([], /code-only checkout/);
+});
 
 test("desktop staging separates resources, preserves notices and inventories only runtime files", async t => {
   const { cwd, files, read, run } = await stagingFixture(t);

@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
-import { groups, prerequisites, present, scripts } from "./npm-scripts.mjs";
+import { groups, prerequisites, present, root, scripts } from "./npm-scripts.mjs";
+import { editionRoot } from "./desktop-edition.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -13,7 +14,11 @@ function installed(name) {
 }
 
 function check(name) {
-  const missing = [...prerequisites(name)].filter(path => !present(path));
+  const edition = process.env.BIBLEAPP_DESKTOP_EDITION;
+  const staging = ["desktop:prepare", "desktop:prepare:check", "desktop:check", "desktop:dev", "desktop:dev:lab", "desktop:build"];
+  const external = edition !== undefined && staging.includes(name) ? editionRoot(root, edition) : null;
+  const missing = [...prerequisites(name)].filter(path =>
+    external && path.startsWith("app/data/") ? !present(path.slice(4), external) : !present(path));
   const packages = groups.flatMap(([, names, , dependencies = []]) => names.includes(name) ? dependencies : []);
   if (name === "test" || name === "verify") packages.push("playwright-core");
   if (/\btauri (?:icon|dev|build)\b/.test(scripts[name])) packages.push("@tauri-apps/cli");

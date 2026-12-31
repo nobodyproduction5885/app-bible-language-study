@@ -55,6 +55,27 @@ The [public regressions](../tests/analysis-source.test.mjs) use temporary fictio
 
 Use an authorized offline copy with no Git remote for a full edition. Keep the application closed while replacing staged output. Allow space for both the current build and the new one.
 
+Save the inventory and all JSON resources as UTF-8 without a leading byte-order mark (BOM). Both preparation and verification reject invalid JSON or encoding without printing file excerpts. Staging preserves the original resource bytes.
+
+### Using a separate edition directory
+
+To reuse an authorized, reviewed desktop build, place its `.desktop-dist/desktop-inventory.json` and a copy of its `.desktop-resources/data/` directory together in a dedicated folder outside the checkout. Include only those two entries. Keep the inventory and resources private. Verify their provenance independently. File hashes alone cannot establish permission to use an edition.
+
+Use a separate Git checkout without remotes or an `app/data` directory. In a fresh PowerShell session, substitute the absolute local path to the edition folder.
+
+```powershell
+$env:BIBLEAPP_DESKTOP_EDITION = 'D:\Offline\ReviewedEdition'
+npm run desktop:prepare
+npm run desktop:prepare:check
+Remove-Item Env:BIBLEAPP_DESKTOP_EDITION
+```
+
+With the variable set, desktop preparation, verification, development and build commands use the external resources. The tool compares the inventory with the checkout's `LICENSE` and `NOTICE.md` and checks each resource's path, byte count and SHA-256 hash. It accepts UTF-8 JSON files up to 16 MiB each. Missing or extra files, links, case collisions and mismatches stop staging. The code and notices come from the checkout. Other offline tools still require their usual inputs.
+
+With the variable unset, preparation retains the existing tracked-file workflow in an offline copy. Never force-add edition files to the public repository.
+
+### Recovery
+
 `npm run desktop:prepare` claims `.local-state/desktop-staging` before reading the files to stage. A second preparation stops while the first holds that workspace. If inputs change during preparation, wait for the current run to finish and run preparation again.
 
 The tool writes and verifies both new directories in the workspace before replacing the current build. A write failure leaves the existing build in place. If replacement or final verification fails, the tool tries to reverse the directory moves.
