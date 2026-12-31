@@ -55,6 +55,8 @@ The [public regressions](../tests/analysis-source.test.mjs) use temporary fictio
 
 Use an authorized offline copy with no Git remote for a full edition. Keep the application closed while replacing staged output. Allow space for both the current build and the new one.
 
+Save the inventory and all JSON resources as UTF-8 without a leading byte-order mark (BOM). Both preparation and verification reject invalid JSON or encoding without printing file excerpts. Staging preserves the original resource bytes.
+
 ### Using a separate edition directory
 
 To reuse an authorized, reviewed desktop build, place its `.desktop-dist/desktop-inventory.json` and a copy of its `.desktop-resources/data/` directory together in a dedicated folder outside the checkout. Include only those two entries. Keep the inventory and resources private. Verify their provenance independently. File hashes alone cannot establish permission to use an edition.

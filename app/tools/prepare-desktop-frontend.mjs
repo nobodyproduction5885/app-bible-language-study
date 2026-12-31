@@ -4,7 +4,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { editionRoot, readEdition } from "../../scripts/desktop-edition.mjs";
+import { editionRoot, parseDesktopJson, readEdition } from "../../scripts/desktop-edition.mjs";
 
 const execFileAsync = promisify(execFile);
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -161,7 +161,15 @@ async function expectedEntries() {
   const present = new Set(entries.map((entry) => entry.path));
   for (const required of REQUIRED_ASSETS) if (!present.has(required)) fail(`required runtime asset is missing: ${required}`);
 
-  const packageManifest = JSON.parse(entries.find(entry => entry.path === "data/package-manifest.json").bytes.toString("utf8"));
+  let packageManifest;
+  for (const entry of entries) {
+    if (entry.placement !== "resource" || !entry.path.toLowerCase().endsWith(".json")) continue;
+    const parsed = parseDesktopJson(entry.bytes);
+    if (entry.path === "data/package-manifest.json") packageManifest = parsed;
+  }
+  if (!packageManifest || typeof packageManifest !== "object" || Array.isArray(packageManifest)) {
+    fail("expected a package manifest object.");
+  }
   for (const featurePack of packageManifest.feature_packs || []) {
     for (const requestedPath of featurePack.paths || []) {
       const stagedPrefix = assertSafeRelative(String(requestedPath), "package path");

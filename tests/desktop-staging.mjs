@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import test from "node:test";
 import { STYLE_LOAD_ORDER } from "../app/tools/stylesheet-ownership.mjs";
 import { createGitFixture } from "./helpers/git-fixture.mjs";
@@ -78,14 +78,83 @@ async function externalFixture(t) {
   cpSync(join(source.cwd, resources, "data"), join(edition, "data"), { recursive: true });
   const update = text => writeFileSync(join(edition, "desktop-inventory.json"), text);
   update(reviewed);
+  // Match the new bytes in the inventory so these tests exercise decoding, not a hash mismatch.
+  function replaceResource(path, bytes) {
+    const manifest = JSON.parse(reviewed);
+    const item = manifest.files.find(entry => entry.path === path);
+    manifest.logicalBytes += bytes.length - item.bytes;
+    manifest.resourceBytes += bytes.length - item.bytes;
+    item.bytes = bytes.length;
+    item.sha256 = createHash("sha256").update(bytes).digest("hex");
+    writeFileSync(join(edition, path), bytes);
+    update(JSON.stringify(manifest));
+  }
   const target = await stagingFixture(t, edition);
   function guard(name) {
     return spawnSync(process.execPath, ["scripts/check-inputs.mjs"], {
       cwd: target.cwd, env: { ...target.env, npm_lifecycle_event: name }, windowsHide: true, encoding: "utf8",
     });
   }
-  return { ...target, edition, guard, reviewed, update };
+  return { ...target, edition, guard, reviewed, update, replaceResource };
 }
+
+function assertPrivateFailure(fixture, path, error) {
+  const original = fixture.read(inventory);
+  const staged = fixture.read(resources + path);
+  for (const args of [[], ["--check"]]) {
+    const { stdout, stderr } = fixture.run(args, error);
+    const output = stdout + stderr;
+    assert.doesNotMatch(output, /SAMPLE42/);
+    if (fixture.edition) assert.ok(!output.includes(basename(fixture.edition)));
+    assert.equal(fixture.read(inventory), original);
+    assert.equal(fixture.read(resources + path), staged);
+    assert.equal(existsSync(join(fixture.cwd, workspace)), false);
+  }
+}
+
+test("desktop staging rejects a BOM on a distribution manifest even with a matching hash", async t => {
+  const fixture = await externalFixture(t);
+  fixture.run();
+  const path = "data/distribution-manifest.json";
+  fixture.replaceResource(path, Buffer.from('\uFEFF{"SAMPLE42":true}'));
+  assertPrivateFailure(fixture, path, /byte-order mark/);
+});
+
+test("external package errors never print JSON excerpts or the edition directory", async t => {
+  const fixture = await externalFixture(t);
+  fixture.run();
+  const path = "data/package-manifest.json";
+  fixture.replaceResource(path, Buffer.from('\uFEFF{"SAMPLE42":true}'));
+  assertPrivateFailure(fixture, path, /byte-order mark/);
+  fixture.replaceResource(path, Buffer.from('{"SAMPLE42":'));
+  assertPrivateFailure(fixture, path, /invalid UTF-8 JSON/);
+  fixture.replaceResource(path, Buffer.concat([Buffer.from('{"SAMPLE42":"'), Buffer.from([0xff]), Buffer.from('"}')]));
+  assertPrivateFailure(fixture, path, /invalid UTF-8 JSON/);
+  fixture.replaceResource(path, Buffer.from('["SAMPLE42"]'));
+  assertPrivateFailure(fixture, path, /expected a package manifest object/);
+});
+
+test("tracked JSON follows the same BOM and package privacy rules", async t => {
+  const fixture = await stagingFixture(t);
+  fixture.run();
+  fixture.put(packagePath, '{"SAMPLE42":');
+  assertPrivateFailure(fixture, "data/package-manifest.json", /invalid UTF-8 JSON/);
+  fixture.put(packagePath, fixture.read(resources + "data/package-manifest.json"));
+  fixture.put("app/data/fiction/sample.json", '\uFEFF{"SAMPLE42":true}');
+  assertPrivateFailure(fixture, "data/fiction/sample.json", /byte-order mark/);
+  const valid = '{"text":"a\uFEFFb"}';
+  fixture.put("app/data/fiction/sample.json", valid);
+  fixture.run();
+  fixture.run(["--check"]);
+  assert.equal(fixture.read(resources + "data/fiction/sample.json"), valid);
+});
+
+test("the external inventory requires BOM-free UTF-8 JSON", async t => {
+  const fixture = await externalFixture(t);
+  fixture.run();
+  fixture.update("\uFEFF" + fixture.reviewed);
+  assertPrivateFailure(fixture, "data/manifest.json", /byte-order mark/);
+});
 
 test("a reviewed external edition reproduces the staged build without tracking study files", async t => {
   const { cwd, git, read, run, reviewed, guard } = await externalFixture(t);

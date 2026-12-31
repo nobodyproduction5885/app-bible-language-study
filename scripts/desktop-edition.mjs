@@ -12,12 +12,20 @@ function requireEdition(condition, message) {
 }
 
 // Never include private source paths, contents or Git diagnostics in error messages.
-function inspect(operation) {
+function inspect(operation, message = "cannot read a required directory or file.") {
   try {
     return operation();
   } catch {
-    throw new Error("Offline desktop edition: cannot read a required directory, file or JSON document.");
+    throw new Error("Offline desktop edition: " + message);
   }
+}
+
+export function parseDesktopJson(bytes) {
+  // Preserve a leading BOM during decoding. The desktop reader parses the original text.
+  const text = inspect(() => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes),
+    "invalid UTF-8 JSON.");
+  requireEdition(!text.startsWith("\uFEFF"), "JSON must not start with a byte-order mark.");
+  return inspect(() => JSON.parse(text), "invalid UTF-8 JSON.");
 }
 
 function regularFile(stat) {
@@ -67,7 +75,7 @@ function resourcePath(name) {
 }
 
 export function readEdition(root, frontend) {
-  const inventory = inspect(() => JSON.parse(readFileSync(path.join(root, inventoryName), "utf8")));
+  const inventory = parseDesktopJson(inspect(() => readFileSync(path.join(root, inventoryName))));
   requireEdition(inventory?.kind === "bibleapp:desktop-runtime-inventory" && inventory.schemaVersion === 1
     && Array.isArray(inventory.files) && inventory.files.length === inventory.fileCount, "invalid desktop inventory.");
   const expected = new Map();
@@ -111,7 +119,6 @@ export function readEdition(root, frontend) {
       const bytes = inspect(() => readFileSync(file));
       const sha256 = createHash("sha256").update(bytes).digest("hex");
       requireEdition(bytes.length === size && sha256 === item.sha256, "resource hash mismatch.");
-      inspect(() => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)));
       entries.push({ path: key, placement: "resource", bytes, logicalBytes: size, sha256 });
       expected.delete(key);
     }
