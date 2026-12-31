@@ -2,12 +2,11 @@
 // Static authorization consistency tests. Effective/generated ACL behavior
 // must also be verified in a Windows Tauri build; these tests are not IPC tests.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import test from "node:test";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createGitFixture } from "./helpers/git-fixture.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (relative) => readFile(path.join(repoRoot, relative), "utf8");
@@ -45,19 +44,7 @@ function assertGeneratedPermissionIgnoreBoundary(gitignore) {
 }
 
 async function createIgnoreFixture(t) {
-  const cwd = await mkdtemp(path.join(tmpdir(), "native-permissions-"));
-  t.after(() => rm(cwd, { recursive: true, force: true }));
-
-  // Keep the caller's repository, templates and personal ignore rules out of the probe.
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
-  env.GIT_CONFIG_NOSYSTEM = "1";
-  env.GIT_CONFIG_GLOBAL = path.join(cwd, "empty-config");
-  await writeFile(env.GIT_CONFIG_GLOBAL, "");
-  const git = (...args) => execFileSync(
-    "git", ["-c", "core.excludesFile=" + env.GIT_CONFIG_GLOBAL, ...args],
-    { cwd, env, encoding: "utf8", windowsHide: true },
-  );
-  git("init", "--quiet", "--template=");
+  const { cwd, git } = await createGitFixture(t);
 
   const generated = expectedGeneratedPermissionIgnorePaths.map((rule) => rule.slice(1));
   const visible = [

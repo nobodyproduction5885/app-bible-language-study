@@ -28,7 +28,7 @@ The offline edition also needs the licensed catalog, relations, shards, verse da
 
 Run `npm run scripts:list` to find public checks, local servers, offline tasks and native tools. The servers can serve the public shell, but a reading session needs the separate edition. Browser tests require the locked development packages and a compatible browser. Windows desktop builds also need the native toolchain and staged edition assets.
 
-The following seven entry points are absent from the public checkout. Their intended distribution is still under review.
+The following six entry points are absent from the public checkout. Their intended distribution is still under review.
 
 | Missing file | Direct npm commands |
 | --- | --- |
@@ -38,9 +38,8 @@ The following seven entry points are absent from the public checkout. Their inte
 | `app/scripts/study-sets-qualification.mjs` | `test:study-sets:qualification-contract` |
 | `app/tools/build-physical-pack-fixtures.mjs` | `physical-packs:build`, `physical-packs:check` |
 | `tools/capture-owner-ui-review.mjs` | `review:ui` |
-| `tests/desktop-staging.mjs` | `desktop:check` |
 
-The [prerequisite check](../scripts/check-inputs.mjs) runs before the affected npm commands. It checks entry points, nested tasks and selected inputs without opening study files. Each tool still validates its own content and platform requirements. The public tests flag new missing entry points. The full integrity audit requires every entry point, including the seven above.
+The [prerequisite check](../scripts/check-inputs.mjs) runs before the affected npm commands. It checks entry points, nested tasks and selected inputs without opening study files. Each tool still validates its own content and platform requirements. The public tests flag new missing entry points. The full integrity audit requires every entry point, including the six above.
 
 ## Offline analysis
 
@@ -54,6 +53,7 @@ The [public regressions](../tests/analysis-source.test.mjs) use temporary fictio
 
 ## Test references
 
+- [Desktop staging](../tests/desktop-staging.mjs) runs the preparation tool in temporary Git repositories with fictional edition files. It checks file placement, inventory hashes, notices and rejection of unsafe paths. Preparation validates both output directories before clearing either one. The full `desktop:check` command still needs a staged offline edition. Keep study files out of the public checkout.
 - [Native command permissions](../tests/native-app-command-acl.mjs) compare the eight reviewed commands across the Rust build, handler and permission files. Git ignores only the generated permissions for those commands. Review any new generated file before updating the list.
 - [Window access checks](../tests/native-acl-denial-contracts.mjs) and [WebDriver input tests](../tests/desktop-webdriver-input.mjs) use local fixtures. The public suite does not launch the installed desktop application or verify live IPC.
 - [`tests/desktop-uninstall-preservation.test.mjs`](../tests/desktop-uninstall-preservation.test.mjs)
