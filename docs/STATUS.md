@@ -54,6 +54,8 @@ The [public regressions](../tests/analysis-source.test.mjs) use temporary fictio
 
 ## Test references
 
+- [Native command permissions](../tests/native-app-command-acl.mjs) compare the eight reviewed commands across the Rust build, handler and permission files. Git ignores only the generated permissions for those commands. Review any new generated file before updating the list.
+- [Window access checks](../tests/native-acl-denial-contracts.mjs) and [WebDriver input tests](../tests/desktop-webdriver-input.mjs) use local fixtures. The public suite does not launch the installed desktop application or verify live IPC.
 - [`tests/desktop-uninstall-preservation.test.mjs`](../tests/desktop-uninstall-preservation.test.mjs)
 
 ## Reporting results
