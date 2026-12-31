@@ -207,17 +207,24 @@ async function verify(entries, inventory) {
   }
 }
 
+async function destinationExists(destination) {
+  assertContained(REPO_ROOT, destination, "desktop destination");
+  const existing = await fs.lstat(destination).catch(error => {
+    if (error.code !== "ENOENT") throw error;
+    return null;
+  });
+  if (!existing) return false;
+  if (existing.isSymbolicLink()) fail("desktop destination is a symbolic link or junction.");
+  if (!existing.isDirectory()) fail("desktop destination exists but is not a directory.");
+  return true;
+}
+
 async function prepare(entries, inventory) {
-  for (const destination of [FRONTEND_DESTINATION, RESOURCE_DESTINATION]) {
-    assertContained(REPO_ROOT, destination, "desktop destination");
-    try {
-      const existing = await fs.lstat(destination);
-      if (existing.isSymbolicLink()) fail("desktop destination is a symbolic link or junction.");
-      if (!existing.isDirectory()) fail("desktop destination exists but is not a directory.");
-      await fs.rm(destination, { recursive: true });
-    } catch (error) {
-      if (error?.code !== "ENOENT") throw error;
-    }
+  const destinations = [FRONTEND_DESTINATION, RESOURCE_DESTINATION];
+  // Reject either unsafe destination before clearing any previous output. Recheck at removal.
+  for (const destination of destinations) await destinationExists(destination);
+  for (const destination of destinations) {
+    if (await destinationExists(destination)) await fs.rm(destination, { recursive: true });
     await fs.mkdir(destination, { recursive: false });
   }
   for (const entry of entries) {
@@ -234,8 +241,7 @@ const entries = await expectedEntries();
 const inventory = inventoryBytes(entries);
 if (CHECK_ONLY) {
   for (const destination of [FRONTEND_DESTINATION, RESOURCE_DESTINATION]) {
-    const stat = await fs.lstat(destination).catch(() => null);
-    if (!stat?.isDirectory() || stat.isSymbolicLink()) fail("a staged desktop destination is absent or unsafe; run desktop:prepare first.");
+    if (!await destinationExists(destination)) fail("a staged desktop destination is absent; run desktop:prepare first.");
   }
 } else {
   await prepare(entries, inventory);

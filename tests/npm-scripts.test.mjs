@@ -8,7 +8,7 @@ import { entryPoints, groups, guarded, prerequisites, present, root, scripts } f
 
 const guard = "node scripts/check-inputs.mjs && ";
 
-// Only these callers can reference the seven tools absent from the public tree.
+// Only these callers can reference the tools absent from the public tree.
 // The full edition's integrity test still requires every entry point.
 const unavailable = new Map([
   ["app/tools/import-original-language-sources.mjs", ["sources:import", "sources:check"]],
@@ -17,7 +17,6 @@ const unavailable = new Map([
   ["app/scripts/study-sets-qualification.mjs", ["test:study-sets:qualification-contract"]],
   ["app/tools/build-physical-pack-fixtures.mjs", ["physical-packs:build", "physical-packs:check"]],
   ["tools/capture-owner-ui-review.mjs", ["review:ui"]],
-  ["tests/desktop-staging.mjs", ["desktop:check"]],
 ]);
 
 test("every script is classified once and every Node entry point is accounted for", () => {
@@ -54,7 +53,9 @@ test("the source suite stays independent of offline inputs and missing tools", (
   }
   assert.ok(prerequisites("test").has("app/tools/import-original-language-sources.mjs"));
   for (const file of unavailable.keys()) assert.ok(prerequisites("test:integrity").has(file), file);
-  assert.ok(prerequisites("desktop:check").has("tests/desktop-staging.mjs"));
+  for (const name of ["desktop:check", "test:source"]) {
+    assert.ok(prerequisites(name).has("tests/desktop-staging.mjs"), name);
+  }
 });
 
 function guardFixture(t, tasks) {
