@@ -48,10 +48,7 @@ mod tests {
 
     #[test]
     fn external_urls_require_https_and_the_exact_host() {
-        assert!(
-            validate_external_url("https://github.com/example/reader")
-                .is_ok()
-        );
+        assert!(validate_external_url("https://github.com/example/reader").is_ok());
         for rejected in [
             "http://github.com/example/reader",
             "https://evil.example/",
