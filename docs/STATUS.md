@@ -42,6 +42,16 @@ The following seven entry points are absent from the public checkout. Their inte
 
 The [prerequisite check](../scripts/check-inputs.mjs) runs before the affected npm commands. It checks entry points, nested tasks and selected inputs without opening study files. Each tool still validates its own content and platform requirements. The public tests flag new missing entry points. The full integrity audit requires every entry point, including the seven above.
 
+## Offline analysis
+
+Use an authorized offline copy for these commands. The edition manifest defines the expected books.
+
+- `npm run analysis:generate` checks the verse, Strong’s and cross-reference sources for every selected book. It prepares the results in memory before writing. A missing source or invalid result stops the run without replacing earlier files. Explicit `--books` or `--chunk-size` and `--chunk-index` selections that cover only part of the edition update book files and leave edition totals alone.
+- `npm run test:analysis` requires a valid BSB word map and graph for every expected book. It reports missing, invalid and unexpected outputs.
+- `npm run analysis:aggregate` runs the same coverage checks before replacing the analysis manifest.
+
+The [public regressions](../tests/analysis-source.test.mjs) use temporary fictional editions. They check incomplete inputs and preservation of previous results. They do not establish coverage of a licensed edition.
+
 ## Test references
 
 - [`tests/desktop-uninstall-preservation.test.mjs`](../tests/desktop-uninstall-preservation.test.mjs)

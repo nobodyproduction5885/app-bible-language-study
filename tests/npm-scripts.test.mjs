@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { entryPoints, groups, guarded, prerequisites, present, root, scripts } from "../scripts/npm-scripts.mjs";
 
@@ -57,26 +57,54 @@ test("the source suite stays independent of offline inputs and missing tools", (
   assert.ok(prerequisites("desktop:check").has("tests/desktop-staging.mjs"));
 });
 
-test("the guard reports missing inputs before a task and accepts complete inputs", t => {
+function guardFixture(t, tasks) {
   const cwd = mkdtempSync(join(tmpdir(), "reader-scripts-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   mkdirSync(join(cwd, "scripts"));
-  for (const file of ["check-inputs.mjs", "npm-scripts.mjs"]) {
+  for (const file of ["check-inputs.mjs", "npm-scripts.mjs", "edition-inputs.mjs"]) {
     copyFileSync(join(root, "scripts", file), join(cwd, "scripts", file));
   }
-  const tasks = { fixture: guard + "node ./tool.mjs" };
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ scripts: tasks }));
-  const run = () => spawnSync(process.execPath, ["scripts/check-inputs.mjs"], {
-    cwd, encoding: "utf8", env: { ...process.env, npm_lifecycle_event: "fixture" },
+  const run = (name = "fixture") => spawnSync(process.execPath, ["scripts/check-inputs.mjs"], {
+    cwd, encoding: "utf8", env: { ...process.env, npm_lifecycle_event: name },
   });
+  function put(file, text = "{}") {
+    mkdirSync(dirname(join(cwd, file)), { recursive: true });
+    writeFileSync(join(cwd, file), text);
+  }
+  return { put, run };
+}
+
+test("the guard reports missing inputs before a task and accepts complete inputs", t => {
+  const { put, run } = guardFixture(t, { fixture: guard + "node ./tool.mjs" });
   const missing = run();
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /tool\.mjs/);
   assert.match(missing.stderr, /npm run test:source/);
-  writeFileSync(join(cwd, "tool.mjs"), 'throw new Error("The guard must never run its target")');
+  put("tool.mjs", 'throw new Error("The guard must never run its target")');
   const ready = run();
   assert.equal(ready.status, 0, ready.stderr);
 });
+
+for (const [name, file] of [
+  ["test:character-profiles", "docs/source-review/character-profile-coverage.json"],
+  ["test:study-sets", "docs/study-sets/parables-of-jesus.study-set.json"],
+  ["test:source-generators", "app/data/source-manifest.json"],
+  ["test:search-contract", "app/data/manifest.json"],
+]) {
+  test(name + " stops when only " + file + " is absent", t => {
+    const { put, run } = guardFixture(t, scripts);
+    for (const path of prerequisites(name)) {
+      if (path !== file && !path.startsWith("scripts/")) put(path.replace("*.json", "fixture.json"));
+    }
+    const missing = run(name);
+    assert.equal(missing.status, 1);
+    assert.ok(missing.stderr.includes(file), missing.stderr);
+    put(file);
+    const ready = run(name);
+    assert.equal(ready.status, 0, ready.stderr);
+  });
+}
 
 test("Node version guidance matches the package and lockfile", () => {
   const read = name => readFileSync(join(root, name), "utf8");

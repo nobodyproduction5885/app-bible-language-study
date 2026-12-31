@@ -1,7 +1,9 @@
 // Group commands by their minimum inputs. Individual tools still validate content.
-import { lstatSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { requirements } from "./edition-inputs.mjs";
+export { present } from "./edition-inputs.mjs";
 
 export const root = fileURLToPath(new URL("../", import.meta.url));
 export const { scripts } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -62,14 +64,16 @@ const inputs = [
   [["inventory:check", "inventory:refresh"], [manifest, packages, distribution]],
   [["test:source-generators", "test:swete-generator"], [importer]],
   [["test:search-contract", "test:lexical-discovery"], ["app/data/search/manifest.json"]],
-  [["test:study-sets", "test:analysis", "analysis:generate"], [manifest]],
-  [["analysis:aggregate"], ["app/data/analysis/word-map/bsb/", "app/data/analysis/graph/books/"]],
+  [["test:source-generators", "physical-packs:build", "physical-packs:check"], [sources]],
+  [["test:study-sets"], [manifest, "docs/study-sets/parables-of-jesus.study-set.json"]],
+  [["test:search-contract", "test:analysis", "analysis:generate"], [manifest]],
+  [["analysis:aggregate"], [manifest, "app/data/analysis/word-map/bsb/*.json", "app/data/analysis/graph/books/*.json"]],
   [["test:interlinear"], ["app/data/language/hebrew/alphabet.json", "app/data/language/hebrew/marks.json"]],
   [["test:language-study-phrase"], [packages, "app/data/verses/bsb/john.json"]],
-  [["test:character-profiles"], ["app/data/character-profiles/catalog.json", "app/data/character-profiles/relations.json"]],
+  [["test:character-profiles"], [...requirements["Character profiles"], "app/data/verses/bsb/john.json"]],
   [["test:domain", "test:physical-packs"], [distribution, packages]],
   [["test:capabilities", "physical-packs:scenarios:check", "physical-packs:check", "physical-packs:build"], [packages]],
-  [["test:static"], [sources, "docs/SHOWCASE_SCREENSHOTS.md", "docs/images/SCREENSHOTS.md"]],
+  [["test:static"], Object.values(requirements).flat()],
 ];
 
 // Parse only the simple commands used here. Never execute package scripts during an audit.
@@ -115,17 +119,4 @@ export function prerequisites(name, commands = scripts, active = new Set()) {
   }
   active.delete(name);
   return files;
-}
-
-export function present(path) {
-  const parts = path.split("/");
-  const leaf = parts.pop();
-  let current = root;
-  for (const part of parts) {
-    current = join(current, part);
-    if (!lstatSync(current, { throwIfNoEntry: false })?.isDirectory()) return false;
-  }
-  if (!leaf) return true;
-  const info = lstatSync(join(current, leaf), { throwIfNoEntry: false });
-  return info?.isFile() && info.size > 0;
 }

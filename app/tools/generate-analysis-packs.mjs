@@ -1,38 +1,16 @@
 #!/usr/bin/env node
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { editionBooks, readJson, validGraph, validId, validWordMap, writeAnalysis } from "./analysis-contract.mjs";
 
-const appRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const dataRoot = join(appRoot, "data");
-
-function readJson(path) {
-  return JSON.parse(readFileSync(path, "utf8"));
-}
-
-function writeJson(path, value) {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(value)}\n`);
-}
-
-function normalizeBooks(requestedBooks, allBooks) {
-  if (!requestedBooks) return allBooks;
-  const set = new Set(allBooks);
-  const books = requestedBooks
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .filter((item) => set.has(item));
-  return [...new Set(books)];
-}
-
-function booksForChunk(books, chunkSize, chunkIndex) {
-  if (!Number.isFinite(chunkSize) || chunkSize <= 0) return books;
-  const index = Number.isFinite(chunkIndex) ? Math.max(0, chunkIndex) : 0;
-  const start = index * chunkSize;
-  return books.slice(start, start + chunkSize);
+function source(name, bookId, field) {
+  const data = readJson(name);
+  const rows = data?.[field];
+  if ((data?.book?.id != null && data.book.id !== bookId) || !rows ||
+      typeof rows !== "object" || Array.isArray(rows) || !Object.keys(rows).length) {
+    throw new Error("Invalid or empty analysis source: " + name);
+  }
+  return data;
 }
 
 function mapTokenSpans(verseText, rawTokens) {
@@ -55,12 +33,8 @@ function mapTokenSpans(verseText, rawTokens) {
 }
 
 function generateWordMapBook({ translationId, bookId, generatedAt }) {
-  const versePath = join(dataRoot, "verses", translationId, `${bookId}.json`);
-  const strongsPath = join(dataRoot, "strongs", translationId, "books", `${bookId}.json`);
-  if (!existsSync(versePath) || !existsSync(strongsPath)) return null;
-
-  const verseBook = readJson(versePath);
-  const strongsBook = readJson(strongsPath);
+  const verseBook = source(`verses/${translationId}/${bookId}.json`, bookId, "chapters");
+  const strongsBook = source(`strongs/${translationId}/books/${bookId}.json`, bookId, "chapters");
   const chapters = {};
 
   Object.keys(verseBook?.chapters || {})
@@ -91,9 +65,7 @@ function generateWordMapBook({ translationId, bookId, generatedAt }) {
 }
 
 function generateGraphBook({ bookId, generatedAt, bookMeta }) {
-  const crossPath = join(dataRoot, "crossrefs", `${bookId}.json`);
-  if (!existsSync(crossPath)) return null;
-  const crossrefs = readJson(crossPath);
+  const crossrefs = source(`crossrefs/${bookId}.json`, bookId, "verses");
   const edgeCounts = new Map();
 
   Object.values(crossrefs?.verses || {}).forEach((entry) => {
@@ -131,41 +103,37 @@ function main() {
     },
   });
 
-  const manifest = readJson(join(dataRoot, "manifest.json"));
-  const allBookIds = (manifest?.books || []).map((book) => book.id);
-  const chunkSize = values["chunk-size"] ? Number(values["chunk-size"]) : null;
-  const chunkIndex = values["chunk-index"] ? Number(values["chunk-index"]) : 0;
-  const requested = normalizeBooks(values.books, allBookIds);
-  const selectedBooks = booksForChunk(requested, chunkSize, chunkIndex);
+  const books = editionBooks();
+  if (!validId(values.translation)) throw new Error("Invalid translation ID.");
+  const chunkSize = values["chunk-size"] === undefined ? null : Number(values["chunk-size"]);
+  const chunkIndex = Number(values["chunk-index"] ?? 0);
+  if ((chunkSize !== null && (!Number.isSafeInteger(chunkSize) || chunkSize <= 0)) ||
+      !Number.isSafeInteger(chunkIndex) || chunkIndex < 0 || (!chunkSize && chunkIndex)) {
+    throw new Error("Invalid chunk selection.");
+  }
+  const requested = values.books === undefined ? [...books.keys()] :
+    [...new Set(values.books.split(",").map(id => id.trim()))];
+  if (requested.some(id => !books.has(id))) throw new Error("Unknown book selection.");
+  const start = chunkSize ? chunkIndex * chunkSize : 0;
+  const selectedBooks = chunkSize ? requested.slice(start, start + chunkSize) : requested;
+  if (!selectedBooks.length) throw new Error("No books selected.");
+
+  // Keep serialized results in memory so a bad late book cannot replace earlier files.
   const generatedAt = new Date().toISOString();
-  const booksById = new Map((manifest?.books || []).map((book) => [book.id, book]));
-
-  const wordMapRoot = join(dataRoot, "analysis", "word-map", values.translation);
-  const graphRoot = join(dataRoot, "analysis", "graph", "books");
-  mkdirSync(wordMapRoot, { recursive: true });
-  mkdirSync(graphRoot, { recursive: true });
-
-  let wordMapBooks = 0;
-  let graphBooks = 0;
+  const outputs = new Map();
   const graphTotals = new Map();
-
-  selectedBooks.forEach((bookId) => {
-    const wordMapBook = generateWordMapBook({ translationId: values.translation, bookId, generatedAt });
-    if (wordMapBook) {
-      writeJson(join(wordMapRoot, `${bookId}.json`), wordMapBook);
-      wordMapBooks += 1;
+  for (const bookId of selectedBooks) {
+    const wordMap = generateWordMapBook({ translationId: values.translation, bookId, generatedAt });
+    const graph = generateGraphBook({ bookId, generatedAt, bookMeta: books.get(bookId) });
+    if (!validWordMap(wordMap, bookId)) throw new Error("Invalid or empty word map for " + bookId);
+    if (!validGraph(graph, bookId, books)) throw new Error("Invalid graph for " + bookId);
+    outputs.set(`word-map/${values.translation}/${bookId}.json`, JSON.stringify(wordMap));
+    outputs.set(`graph/books/${bookId}.json`, JSON.stringify(graph));
+    for (const edge of graph.outbound_edges) {
+      const key = `${bookId}->${edge.target_book_id}`;
+      graphTotals.set(key, (graphTotals.get(key) || 0) + edge.count);
     }
-
-    const graphBook = generateGraphBook({ bookId, generatedAt, bookMeta: booksById.get(bookId) });
-    if (graphBook) {
-      writeJson(join(graphRoot, `${bookId}.json`), graphBook);
-      graphBook.outbound_edges.forEach((edge) => {
-        const key = `${bookId}->${edge.target_book_id}`;
-        graphTotals.set(key, (graphTotals.get(key) || 0) + Number(edge.count || 0));
-      });
-      graphBooks += 1;
-    }
-  });
+  }
 
   const graphSummary = {
     schema_version: 1,
@@ -191,31 +159,33 @@ function main() {
       chunk_index: chunkIndex,
     },
     outputs: {
-      word_map_books: wordMapBooks,
-      graph_books: graphBooks,
+      word_map_books: selectedBooks.length,
+      graph_books: selectedBooks.length,
       word_map_root: `data/analysis/word-map/${values.translation}`,
       graph_root: "data/analysis/graph/books",
       graph_summary: "data/analysis/graph/summary.json",
     },
   };
 
-  writeJson(join(dataRoot, "analysis", "manifest.json"), analysisManifest);
-  writeJson(join(dataRoot, "analysis", "graph", "summary.json"), graphSummary);
-
-  console.log(
-    JSON.stringify(
-      {
-        status: "ok",
-        selected_books: selectedBooks.length,
-        word_map_books: wordMapBooks,
-        graph_books: graphBooks,
-        chunk_size: chunkSize,
-        chunk_index: chunkIndex,
-      },
-      null,
-      2,
-    ),
-  );
+  // Explicit subsets can refresh book files but cannot replace edition-wide totals.
+  if (selectedBooks.length === books.size) {
+    outputs.set("graph/summary.json", JSON.stringify(graphSummary));
+    outputs.set("manifest.json", JSON.stringify(analysisManifest));
+  }
+  writeAnalysis(outputs);
+  console.log(JSON.stringify({
+    status: "ok",
+    selected_books: selectedBooks.length,
+    word_map_books: selectedBooks.length,
+    graph_books: selectedBooks.length,
+    chunk_size: chunkSize,
+    chunk_index: chunkIndex,
+  }, null, 2));
 }
 
-main();
+try {
+  main();
+} catch (error) {
+  console.error("Analysis generation stopped. " + error.message);
+  process.exitCode = 1;
+}
