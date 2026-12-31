@@ -8,8 +8,14 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const APP_ROOT = path.join(REPO_ROOT, "app");
-const FRONTEND_DESTINATION = path.join(REPO_ROOT, ".desktop-dist");
-const RESOURCE_DESTINATION = path.join(REPO_ROOT, ".desktop-resources");
+const OUTPUTS = {
+  frontend: path.join(REPO_ROOT, ".desktop-dist"),
+  resource: path.join(REPO_ROOT, ".desktop-resources"),
+};
+// This parent is ignored by Git and blocked by the public file checks.
+const STATE = path.join(REPO_ROOT, ".local-state");
+const WORKSPACE = path.join(STATE, "desktop-staging");
+const BUSY = "staging is active or interrupted. Inspect .local-state/desktop-staging before retrying.";
 const INVENTORY_NAME = "desktop-inventory.json";
 const CHECK_ONLY = process.argv.includes("--check");
 
@@ -189,8 +195,8 @@ async function destinationFiles(destination) {
   return result.sort((left, right) => left.localeCompare(right));
 }
 
-async function verify(entries, inventory) {
-  for (const [placement, destination] of [["frontend", FRONTEND_DESTINATION], ["resource", RESOURCE_DESTINATION]]) {
+async function verify(entries, inventory, directories) {
+  for (const [placement, destination] of Object.entries(directories)) {
     const expected = new Map(entries.filter((entry) => entry.placement === placement).map((entry) => [entry.path, entry.bytes]));
     if (placement === "frontend") expected.set(INVENTORY_NAME, inventory);
     const actual = await destinationFiles(destination);
@@ -219,33 +225,114 @@ async function destinationExists(destination) {
   return true;
 }
 
-async function prepare(entries, inventory) {
-  const destinations = [FRONTEND_DESTINATION, RESOURCE_DESTINATION];
-  // Reject either unsafe destination before clearing any previous output. Recheck at removal.
-  for (const destination of destinations) await destinationExists(destination);
-  for (const destination of destinations) {
-    if (await destinationExists(destination)) await fs.rm(destination, { recursive: true });
-    await fs.mkdir(destination, { recursive: false });
-  }
+async function writeCandidate(entries, inventory, directories) {
+  for (const destination of Object.values(directories)) await fs.mkdir(destination);
   for (const entry of entries) {
-    const destination = entry.placement === "resource" ? RESOURCE_DESTINATION : FRONTEND_DESTINATION;
+    const destination = directories[entry.placement];
     const output = path.join(destination, entry.path);
     assertContained(destination, output, "staged asset");
     await fs.mkdir(path.dirname(output), { recursive: true });
     await fs.writeFile(output, entry.bytes, { flag: "wx" });
   }
-  await fs.writeFile(path.join(FRONTEND_DESTINATION, INVENTORY_NAME), inventory, { flag: "wx" });
+  await fs.writeFile(path.join(directories.frontend, INVENTORY_NAME), inventory, { flag: "wx" });
 }
 
-const entries = await expectedEntries();
-const inventory = inventoryBytes(entries);
-if (CHECK_ONLY) {
-  for (const destination of [FRONTEND_DESTINATION, RESOURCE_DESTINATION]) {
+async function claimWorkspace() {
+  try {
+    await fs.mkdir(STATE, { mode: 0o700 });
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    await destinationExists(STATE);
+  }
+  // Exclusive creation prevents two writers from sharing backups or deleting a previous run.
+  try {
+    await fs.mkdir(WORKSPACE, { mode: 0o700 });
+  } catch (error) {
+    if (error.code === "EEXIST") fail(BUSY);
+    throw error;
+  }
+}
+
+async function cleanupWorkspace(stagingError) {
+  try {
+    await fs.rm(WORKSPACE, { recursive: true });
+  } catch (cleanupError) {
+    const recovery = "Preserve .local-state/desktop-staging for recovery. See docs/STATUS.md.";
+    if (stagingError) {
+      throw new AggregateError([stagingError, cleanupError],
+        "Desktop staging and workspace cleanup both failed. " + recovery);
+    }
+    throw new Error("Desktop build installed and verified, but workspace cleanup failed. " + recovery,
+      { cause: cleanupError });
+  }
+}
+
+async function prepare() {
+  // Claim the workspace before collecting inputs so a delayed writer cannot replace a newer build.
+  await claimWorkspace();
+  const candidate = {
+    frontend: path.join(WORKSPACE, "next-frontend"),
+    resource: path.join(WORKSPACE, "next-resource"),
+  };
+  const undo = [];
+  async function move(from, to) {
+    await fs.rename(from, to);
+    undo.push([to, from]);
+  }
+
+  let inventory;
+  try {
+    for (const destination of Object.values(OUTPUTS)) await destinationExists(destination);
+    const entries = await expectedEntries();
+    inventory = inventoryBytes(entries);
+    await writeCandidate(entries, inventory, candidate);
+    await verify(entries, inventory, candidate);
+    for (const [placement, destination] of Object.entries(OUTPUTS)) {
+      if (await destinationExists(destination)) {
+        await move(destination, path.join(WORKSPACE, "previous-" + placement));
+      }
+      await move(candidate[placement], destination);
+    }
+    await verify(entries, inventory, OUTPUTS);
+  } catch (error) {
+    const failures = [];
+    for (const [from, to] of undo.reverse()) {
+      try {
+        if (await destinationExists(to)) fail("rollback destination is occupied.");
+        await fs.rename(from, to);
+      } catch (failure) {
+        failures.push(failure);
+      }
+    }
+    if (failures.length) {
+      throw new AggregateError([error, ...failures],
+        "Desktop staging rollback incomplete. Preserve .local-state/desktop-staging for recovery.");
+    }
+    await cleanupWorkspace(error);
+    throw error;
+  }
+  // Once verified, a cleanup error must not trigger rollback of the installed build.
+  await cleanupWorkspace();
+  return inventory;
+}
+
+async function assertIdle() {
+  if (await destinationExists(STATE) && await destinationExists(WORKSPACE)) fail(BUSY);
+}
+
+async function check() {
+  await assertIdle();
+  const entries = await expectedEntries();
+  const inventory = inventoryBytes(entries);
+  await assertIdle();
+  for (const destination of Object.values(OUTPUTS)) {
     if (!await destinationExists(destination)) fail("a staged desktop destination is absent; run desktop:prepare first.");
   }
-} else {
-  await prepare(entries, inventory);
+  await verify(entries, inventory, OUTPUTS);
+  await assertIdle();
+  return inventory;
 }
-await verify(entries, inventory);
+
+const inventory = CHECK_ONLY ? await check() : await prepare();
 const summary = JSON.parse(inventory.toString("utf8"));
 console.log(`DESKTOP_FRONTEND ${CHECK_ONLY ? "CHECK" : "PREPARE"}=PASS files=${summary.fileCount} bytes=${summary.logicalBytes} frontendBytes=${summary.frontendBytes} resourceBytes=${summary.resourceBytes}`);
