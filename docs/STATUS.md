@@ -51,9 +51,21 @@ Use an authorized offline copy for these commands. The edition manifest defines 
 
 The [public regressions](../tests/analysis-source.test.mjs) use temporary fictional editions. They check incomplete inputs and preservation of previous results. They do not establish coverage of a licensed edition.
 
+## Desktop staging and recovery
+
+Use an authorized offline copy with no Git remote for a full edition. Keep the application closed while replacing staged output. Allow space for both the current build and the new one.
+
+`npm run desktop:prepare` writes and verifies a new frontend and resource directory under `.local-state/desktop-staging`. It keeps previous output until it has verified both replacements. A write failure leaves the existing build in place. If replacement or final verification fails, the tool tries to reverse the directory moves.
+
+The two directories move separately. An abrupt shutdown or a blocked rollback can leave staging incomplete. If the workspace remains, preparation and `npm run desktop:prepare:check` stop to protect it.
+
+1. Confirm no staging process is running. Keep the workspace, `.desktop-dist` and `.desktop-resources` private. Any of them may contain licensed material.
+2. Preserve the entire workspace in a separate secure offline location before retrying. It may contain `previous-frontend` and `previous-resource` backups. Leave other files in `.local-state` alone.
+3. Once the staging workspace has been moved aside, rebuild from the same authorized inputs and run `npm run desktop:prepare:check`. Keep the recovery copy until verification succeeds.
+
 ## Test references
 
-- [Desktop staging](../tests/desktop-staging.mjs) runs the preparation tool in temporary Git repositories with fictional edition files. It checks file placement, inventory hashes, notices and rejection of unsafe paths. Preparation validates both output directories before clearing either one. The full `desktop:check` command still needs a staged offline edition. Keep study files out of the public checkout.
+- [Desktop staging](../tests/desktop-staging.mjs) uses fictional edition files in temporary Git repositories. It checks file placement, inventory hashes, notices, unsafe paths, failed writes, replacement and rollback. The full `desktop:check` command still needs a staged offline edition. Keep study files out of the public checkout.
 - [Native command permissions](../tests/native-app-command-acl.mjs) compare the eight reviewed commands across the Rust build, handler and permission files. Git ignores only the generated permissions for those commands. Review any new generated file before updating the list.
 - [Window access checks](../tests/native-acl-denial-contracts.mjs) and [WebDriver input tests](../tests/desktop-webdriver-input.mjs) use local fixtures. The public suite does not launch the installed desktop application or verify live IPC.
 - [`tests/desktop-uninstall-preservation.test.mjs`](../tests/desktop-uninstall-preservation.test.mjs)

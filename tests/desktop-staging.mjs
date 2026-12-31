@@ -42,8 +42,11 @@ async function stagingFixture(t) {
   put("app/data/untracked.json", "{}");
   put("app/src/untracked.js", "");
 
-  function run(args = [], expectedError) {
-    const result = spawnSync(process.execPath, [tool, ...args], { cwd, env, encoding: "utf8", windowsHide: true });
+  function run(args = [], expectedError, preload) {
+    // Simulate I/O failures in the disposable child process only.
+    if (preload) put("failure.mjs", preload);
+    const options = preload ? ["--import", "./failure.mjs"] : [];
+    const result = spawnSync(process.execPath, [...options, tool, ...args], { cwd, env, encoding: "utf8", windowsHide: true });
     if (result.error) throw result.error;
     assert.equal(result.status, expectedError ? 1 : 0, result.stderr);
     if (expectedError) assert.match(result.stderr, expectedError);
@@ -126,4 +129,116 @@ test("a file in place of the resource directory leaves both destinations intact"
   run([], /desktop destination exists but is not a directory/);
   assert.equal(read(".desktop-resources"), "keep");
   assert.equal(read(inventory), "previous");
+});
+
+const workspace = ".local-state/desktop-staging";
+
+test("a failed write preserves the last verified build and allows a retry", async t => {
+  const { cwd, read, run } = await stagingFixture(t);
+  run();
+  const original = read(inventory);
+  run([], /simulated disk full/, `
+    import { promises as fs } from "node:fs";
+    const write = fs.writeFile;
+    let count = 0;
+    fs.writeFile = (...args) => {
+      if (++count === 3) throw new Error("simulated disk full");
+      return write(...args);
+    };
+  `);
+  assert.equal(read(inventory), original);
+  assert.equal(existsSync(join(cwd, workspace)), false);
+  run(["--check"]);
+  run();
+  assert.equal(read(inventory), original);
+});
+
+const blockResources = (attempts = 1) => `
+  import { promises as fs } from "node:fs";
+  import { basename } from "node:path";
+  const rename = fs.rename;
+  let remaining = ${attempts};
+  fs.rename = (from, to) => {
+    if (remaining > 0 && basename(to) === ".desktop-resources") {
+      remaining--;
+      throw new Error("simulated resource lock");
+    }
+    return rename(from, to);
+  };
+`;
+
+test("a resource lock rolls back both directories on first staging and on replacement", async t => {
+  const { cwd, read, put, run } = await stagingFixture(t);
+  run([], /simulated resource lock/, blockResources());
+  for (const path of [frontend, resources, workspace]) assert.equal(existsSync(join(cwd, path)), false, path);
+  run();
+  const original = read(inventory);
+  const oldApp = read(frontend + "app.js");
+  const oldResource = read(resources + "data/fiction/sample.json");
+  put("app/app.js", "// next version");
+  put("app/data/fiction/sample.json", "{}");
+  run([], /simulated resource lock/, blockResources());
+  assert.equal(read(inventory), original);
+  assert.equal(read(frontend + "app.js"), oldApp);
+  assert.equal(read(resources + "data/fiction/sample.json"), oldResource);
+  assert.equal(existsSync(join(cwd, workspace)), false);
+  run();
+  run(["--check"]);
+  assert.equal(read(frontend + "app.js"), "// next version");
+  assert.equal(read(resources + "data/fiction/sample.json"), "{}");
+});
+
+test("a failed final verification restores both previous directories", async t => {
+  const { read, put, run } = await stagingFixture(t);
+  run();
+  const original = read(inventory);
+  const oldResource = read(resources + "data/fiction/sample.json");
+  put("app/app.js", "// next version");
+  run([], /resource staged asset differs/, `
+    import { promises as fs } from "node:fs";
+    import { basename, join } from "node:path";
+    const rename = fs.rename;
+    fs.rename = async (from, to) => {
+      await rename(from, to);
+      if (basename(from) === "next-resource" && basename(to) === ".desktop-resources") {
+        await fs.writeFile(join(to, "data/fiction/sample.json"), "damaged");
+      }
+    };
+  `);
+  assert.equal(read(inventory), original);
+  assert.equal(read(resources + "data/fiction/sample.json"), oldResource);
+});
+
+test("a blocked rollback preserves the old resources and prevents another run", async t => {
+  const { read, put, run } = await stagingFixture(t);
+  run();
+  const oldResource = read(resources + "data/fiction/sample.json");
+  const original = read(inventory);
+  put("app/data/fiction/sample.json", "{}");
+  run([], /rollback incomplete/, blockResources(2));
+  run([], /active or interrupted/);
+  run(["--check"], /active or interrupted/);
+  assert.equal(read(workspace + "/previous-resource/data/fiction/sample.json"), oldResource);
+  assert.equal(read(inventory), original);
+});
+
+test("active or interrupted staging is left untouched by prepare and check", async t => {
+  const { read, put, run } = await stagingFixture(t);
+  run();
+  const original = read(inventory);
+  put(workspace + "/marker", "keep");
+  for (const args of [[], ["--check"]]) {
+    run(args, /active or interrupted/);
+    assert.equal(read(workspace + "/marker"), "keep");
+    assert.equal(read(inventory), original);
+  }
+});
+
+test("a junction cannot redirect staging work outside the local state directory", async t => {
+  const { cwd, put, read, run } = await stagingFixture(t);
+  put("other/marker", "keep");
+  symlinkSync(join(cwd, "other"), join(cwd, ".local-state"), process.platform === "win32" ? "junction" : "dir");
+  run([], /symbolic link or junction/);
+  assert.equal(read("other/marker"), "keep");
+  assert.equal(existsSync(join(cwd, workspace)), false);
 });

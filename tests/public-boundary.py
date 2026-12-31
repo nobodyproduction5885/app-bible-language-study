@@ -82,6 +82,7 @@ def main():
             ("copied.txt", native("stable", "workspace"), "native study profile"),
             ("copy.json", native("lab", "importBackups"), "native study profile"),
             ("app/data/a.json", b"{}", "private or generated"),
+            (".local-state/desktop-staging/previous-resource/data/sample.json", b"{}", "private or generated"),
             ("Exports/entry.txt", b"fiction", "private or generated"),
             (".env.production", b"fixture", "credential, archive"),
             ("renamed.txt", b'{"kind":"bibleapp:user-data"}', "exported study backup"),
