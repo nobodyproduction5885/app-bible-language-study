@@ -24,6 +24,24 @@ The required `reader-smoke` job runs `npm run test:source` against public code a
 
 The offline edition also needs the licensed catalog, relations, shards, verse data, original-language importer, review records, study set and screenshot inventory. The [prerequisite check](../tests/edition-inputs.mjs) lists representative required files without reading their contents. See the [offline procedure](SOURCE_SEARCH_GENERATION.md). Full-edition validation remains open.
 
+## Command inventory
+
+Run `npm run scripts:list` to find public checks, local servers, offline tasks and native tools. The servers can serve the public shell, but a reading session needs the separate edition. Browser tests require the locked development packages and a compatible browser. Windows desktop builds also need the native toolchain and staged edition assets.
+
+The following seven entry points are absent from the public checkout. Their intended distribution is still under review.
+
+| Missing file | Direct npm commands |
+| --- | --- |
+| `app/tools/import-original-language-sources.mjs` | `sources:import`, `sources:check` |
+| `app/tools/run-desktop-e2e.mjs` | `desktop:test`, `test:passage-writeups:native` |
+| `app/scripts/reader-study-qualification.mjs` | `test:reader-study:contract` |
+| `app/scripts/study-sets-qualification.mjs` | `test:study-sets:qualification-contract` |
+| `app/tools/build-physical-pack-fixtures.mjs` | `physical-packs:build`, `physical-packs:check` |
+| `tools/capture-owner-ui-review.mjs` | `review:ui` |
+| `tests/desktop-staging.mjs` | `desktop:check` |
+
+The [prerequisite check](../scripts/check-inputs.mjs) runs before the affected npm commands. It checks entry points, nested tasks and selected inputs without opening study files. Each tool still validates its own content and platform requirements. The public tests flag new missing entry points. The full integrity audit requires every entry point, including the seven above.
+
 ## Test references
 
 - [`tests/desktop-uninstall-preservation.test.mjs`](../tests/desktop-uninstall-preservation.test.mjs)

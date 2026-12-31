@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { entryPoints } from "../scripts/npm-scripts.mjs";
 
 const repoRoot = resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
 const sourceRoots = ["app", "tests", "tools"].map((dir) => join(repoRoot, dir));
@@ -34,12 +35,14 @@ for (const [id, [tool, checkCommand]] of Object.entries(generationAuthorities)) 
   }
 }
 for (const [name, command] of Object.entries(packageJson.scripts || {})) {
-  const matches = [...command.matchAll(/node\s+([^\s&]+)/g)];
-  for (const match of matches) {
-    const scriptPath = resolve(repoRoot, match[1]);
-    if (!existsSync(scriptPath)) {
-      failures.push(`npm script "${name}" references missing file: ${match[1]}`);
+  const { files, tasks } = entryPoints(command);
+  for (const file of files) {
+    if (!statSync(resolve(repoRoot, file), { throwIfNoEntry: false })?.isFile()) {
+      failures.push(`npm script "${name}" references missing file: ${file}`);
     }
+  }
+  for (const task of tasks) {
+    if (!Object.hasOwn(packageJson.scripts, task)) failures.push(`Unknown npm script ${task} in ${name}`);
   }
 }
 
