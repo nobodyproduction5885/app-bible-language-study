@@ -49,14 +49,7 @@ for (const [moduleName, imports] of importsByModule) {
   );
 }
 
-const releaseVersions = new Set(
-  versionedImports.map(({ specifier }) => specifier.split("?v=")[1]),
-);
-assert.equal(
-  releaseVersions.size,
-  1,
-  `All versioned runtime imports must use one release key so parent modules cannot retain stale dependency URLs: ${JSON.stringify(versionedImports)}`,
-);
+assert.deepEqual(versionedImports, [], "Use canonical module URLs across the public runtime.");
 
 console.log(
   JSON.stringify(
@@ -65,7 +58,7 @@ console.log(
       modules: Object.fromEntries(
         [...importsByModule].map(([name, imports]) => [name, imports.length]),
       ),
-      release_version: [...releaseVersions][0],
+      versioned_imports: versionedImports.length,
       assertions: statefulModules.length + 1,
     },
     null,

@@ -7,6 +7,9 @@
     "node": ">=20.0.0"
   },
   "scripts": {
+    "test:edition-inputs": "node tests/edition-inputs.mjs",
+    "test:source": "node --check app/tools/generate-search-indexes.mjs && node tests/reader-settings.mjs && node tests/feature-registry.mjs && node tests/platform-contracts.mjs && node tests/user-annotation-contracts.mjs && node tests/portable-backup-roundtrip.mjs && npm run test:source-contracts",
+    "test:source-contracts": "node tests/character-profile-source.mjs && node tests/search-generator.mjs && node tests/feature-profiles.mjs && node tests/desktop-platform-contracts.mjs && node tests/user-annotation-identity.mjs && node tests/user-annotation-validation.mjs && node tests/portable-backup-format.mjs && node tests/module-singletons.mjs && node tests/panel-context-model.mjs && node tests/study-workspace-width.mjs && node tests/study-workspace-contracts.mjs && node tests/portrait-workspace-contracts.mjs && node tests/stylesheet-ownership.mjs && node tests/strong-section-lifecycle.mjs && node tests/desktop-config-contracts.mjs && node tests/public-preview-readiness.mjs && node app/scripts/doc-consistency-test.mjs && node app/scripts/physical-pack-lifecycle-test.mjs && node tests/physical-pack-failure-boundaries.mjs",
     "audit": "node ./app/tools/publish-audit.mjs",
     "audit:health": "node ./tests/integrity.mjs",
     "inventory:refresh": "node ./app/tools/refresh-package-inventory.mjs",

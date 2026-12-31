@@ -24,8 +24,12 @@ Use Node 24.18 or a compatible later 24.x release and npm. See [package scripts]
 
 ```sh
 npm ci --ignore-scripts
-node --check app/tools/generate-search-indexes.mjs
+npm run test:source
 ```
+
+The public suite checks search generation, character links, settings, desktop permissions, pack installation and rollback in memory, annotations and backup round trips. Search and character tests use fictional examples.
+
+For the full edition, start with `npm run test:edition-inputs`. This read-only check lists missing files and exits unsuccessfully when the study data or supporting inputs are absent. See the [offline guide](docs/SOURCE_SEARCH_GENERATION.md) before running `npm test`.
 
 Keep the licensed corpus and generated files in a separate offline copy with no remote. Corpus-dependent runs are outside this code-only edition.
 
