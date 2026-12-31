@@ -25,10 +25,10 @@ function nonemptyFile(path) {
   return info?.isFile() && info.size > 0;
 }
 
-export function present(name) {
+export function present(name, base = root) {
   const parts = name.split("/");
   const leaf = parts.pop();
-  let path = root;
+  let path = base;
   for (const part of parts) {
     path = join(path, part);
     // lstat rejects linked parents before we list or inspect their children.

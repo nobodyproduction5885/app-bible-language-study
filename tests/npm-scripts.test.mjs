@@ -62,7 +62,7 @@ function guardFixture(t, tasks) {
   const cwd = mkdtempSync(join(tmpdir(), "reader-scripts-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   mkdirSync(join(cwd, "scripts"));
-  for (const file of ["check-inputs.mjs", "npm-scripts.mjs", "edition-inputs.mjs"]) {
+  for (const file of ["check-inputs.mjs", "npm-scripts.mjs", "edition-inputs.mjs", "desktop-edition.mjs"]) {
     copyFileSync(join(root, "scripts", file), join(cwd, "scripts", file));
   }
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ scripts: tasks }));
