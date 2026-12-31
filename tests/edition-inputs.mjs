@@ -1,7 +1,7 @@
 // Inventory only. Never copy, parse or print private edition content.
-import { lstatSync } from "node:fs";
+import { lstatSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const requirements = {
@@ -12,23 +12,32 @@ const requirements = {
   ],
   "Character profiles": [
     "app/data/character-profiles/catalog.json", "app/data/character-profiles/relations.json",
-    "app/data/character-profiles/mentions/john.json", "app/data/character-profiles/profiles/",
+    "app/data/character-profiles/mentions/john.json", "app/data/character-profiles/profiles/*.json",
     "docs/source-review/character-profile-coverage.json",
   ],
   "Edition tooling and supporting material": [
     "app/tools/import-original-language-sources.mjs", "docs/study-sets/parables-of-jesus.study-set.json",
-    "docs/images/SCREENSHOTS.md", "docs/images/reader.png",
+    "docs/SHOWCASE_SCREENSHOTS.md", "docs/images/SCREENSHOTS.md", "docs/images/reader.png",
   ],
 };
+function nonemptyFile(path) {
+  const info = lstatSync(path, { throwIfNoEntry: false });
+  return info?.isFile() && info.size > 0;
+}
+
 function present(name) {
+  const parts = name.split("/");
+  const leaf = parts.pop();
   let path = root;
-  for (const part of name.split("/").filter(Boolean)) {
+  for (const part of parts) {
     path = join(path, part);
-    const info = lstatSync(path, { throwIfNoEntry: false });
-    if (!info || info.isSymbolicLink()) return false;
+    // lstat rejects linked parents before we list or inspect their children.
+    if (!lstatSync(path, { throwIfNoEntry: false })?.isDirectory()) return false;
   }
-  const info = lstatSync(path);
-  return name.endsWith("/") ? info.isDirectory() : info.isFile() && info.size > 0;
+  if (leaf === "*.json") {
+    return readdirSync(path).some(file => extname(file) === ".json" && nonemptyFile(join(path, file)));
+  }
+  return nonemptyFile(join(path, leaf));
 }
 for (const [group, names] of Object.entries(requirements)) {
   const missing = names.filter(name => !present(name));
