@@ -4,33 +4,33 @@ import {
   fetchLexiconEntry,
   loadLanguageMetadata,
   loadOriginalSourceTexts,
-} from "../data-service.js?v=pr13-live-qa-20260711e";
-import { beginDetailIntent, createDetailList, els, isDetailIntentCurrent, setDetail, setDetailMessage, textNode } from "../dom.js?v=pr13-live-qa-20260711e";
+} from "../data-service.js";
+import { beginDetailIntent, createDetailList, els, isDetailIntentCurrent, setDetail, setDetailMessage, textNode } from "../dom.js";
 import { captureLanguageStudyPhraseSource, isLanguageStudyPhraseSourceCurrent, prepareLanguageStudyPhraseCitation } from "../language-study-phrase-citation.js";
 import { captureScriptureSurface } from "./scripture-citation-surface.js";
 import {
   setLanguageTextWithTooltips,
   setTransliterationTextWithTooltips,
-} from "../language-tooltips.js?v=pr13-live-qa-20260711e";
-import { setMorphologyHelp } from "../morphology-tooltips.js?v=pr13-live-qa-20260711e";
+} from "../language-tooltips.js";
+import { setMorphologyHelp } from "../morphology-tooltips.js";
 import { referenceKey } from "../references.js";
 import { analyzeOriginalWord, summarizeHebrewGematriaTokens, wordHasLanguageScript } from "../language.js";
 import {
   resolveInterlinearVerseTokens,
   resolveSourceBearingPresentationSegment,
-} from "../strongs.js?v=pr13-live-qa-20260711e";
-import { getTokenRendering, getWorkspaceVerse, setTokenRendering, setVerseDraft } from "../stores.js?v=pr13-live-qa-20260711e";
-import { createVerseContextTabs } from "./verse-context-tabs.js?v=pr13-live-qa-20260711e";
+} from "../strongs.js";
+import { getTokenRendering, getWorkspaceVerse, setTokenRendering, setVerseDraft } from "../stores.js";
+import { createVerseContextTabs } from "./verse-context-tabs.js";
 import { DETAIL_VIEW_IDS } from "../ui-contracts.js";
 import { createStudyEmptyState } from "../study-empty-state.js";
 import { createStudyWordCountDisclosure } from "./word-statistics-study-view.js";
 import { interlinearTokenIdentity, uiActionContract } from "../ui-contracts.js";
-import { refreshWordMeaningControls } from "../word-meaning.js?v=pr13-live-qa-20260711e";
+import { refreshWordMeaningControls } from "../word-meaning.js";
 import {
   createSourceTokenTarget,
   normalizeTarget,
   resolveTextSpanAnchor,
-} from "../semantic-targets.js?v=pr13-live-qa-20260711e";
+} from "../semantic-targets.js";
 
 function normalizeWordMapSpan(raw, bsbVerseText) {
   const start = Number(raw[2] || 0);

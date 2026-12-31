@@ -1,9 +1,12 @@
 # Search index preparation
 
-The public checkout contains tooling only. Keep the licensed corpus, source manifest, indexes and notices together in a separate offline copy with no remote.
+The public checkout provides the [index generator](../app/tools/generate-search-indexes.mjs) and [synthetic generator tests](../tests/search-generator.mjs). Run `npm run test:search-generator` to test deterministic output, input identity and path handling without the study corpus.
 
-1. Match the source revisions and schema to the [data provenance notice](../NOTICE.md).
-2. Review the importer in `app/tools/import-original-language-sources.mjs` and index generator in `app/tools/generate-search-indexes.mjs`. Inspect their arguments and output directories before writing data.
-3. In the isolated copy compare generated counts and digests against the licensed source manifest. Keep attribution attached. Discard generated output if the inputs or schema differ.
+For full-edition verification, use a separate offline checkout without a Git remote.
 
-A code check cannot establish corpus coverage, translation correctness or redistribution rights.
+1. Match the source revisions and schema to the [data provenance notice](../NOTICE.md). Keep the licensed corpus, source manifest, indexes and notices together.
+2. Run `npm run test:edition-inputs` for a list of missing prerequisites. The check looks for at least one nonempty, regular `.json` file in `app/data/character-profiles/profiles/`. It also requires the screenshot showcase (`docs/SHOWCASE_SCREENSHOTS.md`), inventory and sample image. Restore these inputs, the original-language importer, edition review records and study set only in the authorized offline copy.
+3. Review the importer and generator before writing any data. Compare generated counts and digests with the offline manifest. Keep attribution attached.
+4. Run `npm test` to exercise the edition checks. A successful path inventory alone establishes neither coverage nor translation correctness.
+
+Keep all generated files and licensed material out of public commits.

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const appRoot = fileURLToPath(new URL("../app", import.meta.url));
 const statefulModules = ["dom.js", "stores.js", "overlay-coordinator.js", "reader-help-button.js", "writeup-reader-selection.js"];
@@ -25,38 +25,23 @@ async function javascriptFiles(directory) {
 const importsByModule = new Map(statefulModules.map((name) => [name, []]));
 for (const file of await javascriptFiles(appRoot)) {
   const source = await readFile(file, "utf8");
-  for (const match of source.matchAll(/from\s+["']([^"']+)["']/g)) {
-    if (match[1].includes("?v=")) versionedImports.push({ file, specifier: match[1] });
-    for (const moduleName of statefulModules) {
-      if (!match[1].includes(moduleName)) continue;
-      importsByModule.get(moduleName).push({ file, specifier: match[1] });
-    }
+  for (const [, specifier] of source.matchAll(/\b(?:from\s+|import\s*(?:\(\s*)?)["'](\.[^"']+)["']/g)) {
+    const url = new URL(specifier, pathToFileURL(file));
+    if (url.search || url.hash) versionedImports.push({ file, specifier });
+    importsByModule.get(url.pathname.split("/").at(-1))?.push(url.href);
   }
 }
 
 for (const [moduleName, imports] of importsByModule) {
   assert(imports.length > 1, `Expected multiple runtime imports of ${moduleName}.`);
-  const versions = new Set(
-    imports.map(({ specifier }) => {
-      const query = specifier.split("?")[1] || "";
-      return query;
-    }),
-  );
-  assert.equal(
-    versions.size,
-    1,
-    `${moduleName} must use one cache-query version so its module-level state remains a singleton: ${JSON.stringify(imports)}`,
+  assert.deepEqual(
+    [...new Set(imports)],
+    [pathToFileURL(join(appRoot, "src", moduleName)).href],
+    `${moduleName} must resolve to the same canonical URL across the reader.`,
   );
 }
 
-const releaseVersions = new Set(
-  versionedImports.map(({ specifier }) => specifier.split("?v=")[1]),
-);
-assert.equal(
-  releaseVersions.size,
-  1,
-  `All versioned runtime imports must use one release key so parent modules cannot retain stale dependency URLs: ${JSON.stringify(versionedImports)}`,
-);
+assert.deepEqual(versionedImports, [], "Use canonical module URLs across the public runtime.");
 
 console.log(
   JSON.stringify(
@@ -65,7 +50,7 @@ console.log(
       modules: Object.fromEntries(
         [...importsByModule].map(([name, imports]) => [name, imports.length]),
       ),
-      release_version: [...releaseVersions][0],
+      versioned_imports: versionedImports.length,
       assertions: statefulModules.length + 1,
     },
     null,
