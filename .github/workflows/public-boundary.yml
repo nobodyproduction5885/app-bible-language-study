@@ -42,11 +42,5 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Check reader behavior without study data or package installation
-        run: |
-          node --check app/tools/generate-search-indexes.mjs
-          node tests/reader-settings.mjs
-          node tests/feature-registry.mjs
-          node tests/platform-contracts.mjs
-          node tests/user-annotation-contracts.mjs
-          node tests/portable-backup-roundtrip.mjs
+      - name: Run public source tests without study data or package installation
+        run: npm run test:source

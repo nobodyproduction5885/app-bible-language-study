@@ -23,9 +23,14 @@ Use fictional inputs in a separate workspace. Keep credentials, personal data, e
 Use Node 24.18 or a compatible later 24.x release and npm. See [package scripts](package.json) for the available checks. Start in a clean checkout at the repository root.
 
 ```sh
-npm ci --ignore-scripts
-node --check app/tools/generate-search-indexes.mjs
+npm run test:source
 ```
+
+The public suite needs no package installation. It checks search generation, character links, settings, desktop permissions, pack installation and rollback in memory, annotations and backup round trips. Search and character tests use fictional examples.
+
+For an optional browser check with Microsoft Edge installed, run `npm ci --ignore-scripts` followed by `npm run test:interlinear:edge`. It saves a fictional word meaning and reopens the passage in a temporary browser profile.
+
+For the full edition, start with `npm run test:edition-inputs`. This read-only check lists missing files and exits unsuccessfully when the study data or supporting inputs are absent. See the [offline guide](docs/SOURCE_SEARCH_GENERATION.md) before running `npm test`.
 
 Keep the licensed corpus and generated files in a separate offline copy with no remote. Corpus-dependent runs are outside this code-only edition.
 

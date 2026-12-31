@@ -18,6 +18,12 @@ The status labels below come from source or project notes. A TODO records an ide
 
 - **External input** · The separately licensed corpus is intentionally omitted. [Source](../app/tools/generate-search-indexes.mjs)
 
+## Public and offline checks
+
+The required `reader-smoke` job runs `npm run test:source` against public code and synthetic data. This covers invalid relationships, ambiguous text matches, pack recovery and shared module URLs. The [Edge regression test](../tests/interlinear-source-browser.mjs) separately checks editing and reopening a token in the interlinear view. The full `npm test` command retains its static, browser and mobile stages.
+
+The offline edition also needs the licensed catalog, relations, shards, verse data, original-language importer, review records, study set and screenshot inventory. The [prerequisite check](../tests/edition-inputs.mjs) lists representative required files without reading their contents. See the [offline procedure](SOURCE_SEARCH_GENERATION.md). Full-edition validation remains open.
+
 ## Test references
 
 - [`tests/desktop-uninstall-preservation.test.mjs`](../tests/desktop-uninstall-preservation.test.mjs)
