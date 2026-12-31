@@ -14,6 +14,8 @@ function fixture(t) {
   // Run the real CLI in isolation, even when the checkout has offline inputs.
   const script = join(root, "tests/edition-inputs.mjs");
   mkdirSync(dirname(script));
+  mkdirSync(join(root, "scripts"));
+  copyFileSync(new URL("../scripts/edition-inputs.mjs", import.meta.url), join(root, "scripts/edition-inputs.mjs"));
   copyFileSync(new URL("./edition-inputs.mjs", import.meta.url), script);
   function put(name, content = "{}") {
     const file = join(root, name);
