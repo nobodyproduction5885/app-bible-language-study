@@ -22,31 +22,47 @@
         </form>
       </div>
       <div id="search-result" role="status"></div>
-      <p>Compare two versions of an invented story. Select an underlined word to see how the wording changes.</p>
-      <div class="editions">
-        <section aria-labelledby="first">
-          <h2 id="first">Edition A</h2>
-          <p>At <span><button data-word="dawn">dawn</button>,</span> Lina carries <button data-word="water">water</button> to the <span><button data-word="garden">garden</button>.</span></p>
-        </section>
-        <section aria-labelledby="second">
-          <h2 id="second">Edition B</h2>
-          <p>At <span><button data-word="dawn">first light</button>,</span> Lina carries <button data-word="water">water</button> to the <button data-word="quiet">quiet</button> <span><button data-word="garden">garden</button>.</span></p>
-        </section>
+      <p>Compare two versions of an invented story. Hover or focus a word to preview it. Select an underlined word to lock it and cite it. Press Escape or choose Clear to follow again.</p>
+      <div class="word-reader">
+        <div class="editions">
+          <section aria-labelledby="first">
+            <h2 id="first">Edition A</h2>
+            <p><span class="unlinked" tabindex="0">At</span> <span><button data-word="dawn">dawn</button>,</span>
+              <span class="unlinked" tabindex="0">Lina carries</span> <button data-word="water">water</button>
+              <span class="unlinked" tabindex="0">to the</span> <span><button data-word="garden">garden</button>.</span></p>
+          </section>
+          <section aria-labelledby="second">
+            <h2 id="second">Edition B</h2>
+            <p><span class="unlinked" tabindex="0">At</span> <span><button data-word="dawn">first light</button>,</span>
+              <span class="unlinked" tabindex="0">Lina carries</span> <button data-word="water">water</button>
+              <span class="unlinked" tabindex="0">to the</span> <button data-word="quiet">quiet</button>
+              <span><button data-word="garden">garden</button>.</span></p>
+          </section>
+        </div>
+        <aside class="study" aria-labelledby="study-title">
+          <div class="section-heading">
+            <h2 id="study-title">Word study</h2>
+            <div class="actions">
+              <span id="mode" role="status">Following</span>
+              <button id="clear" type="button" hidden>Clear</button>
+            </div>
+          </div>
+          <div aria-live="polite" aria-atomic="true">
+            <h3 id="word"></h3>
+            <p id="definition"></p>
+            <dl aria-label="Lexical summary">
+              <div><dt>Greek</dt><dd lang="grc" dir="ltr"></dd></div>
+              <div><dt>Hebrew</dt><dd lang="he" dir="rtl"></dd></div>
+            </dl>
+            <p id="comparison"></p>
+          </div>
+          <button id="cite" type="button" aria-haspopup="dialog" disabled>Cite in a note</button>
+        </aside>
       </div>
-      <section class="study">
-        <div class="section-heading">
-          <h2>Word study</h2>
-          <button id="cite" type="button" aria-haspopup="dialog">Cite in a note</button>
-        </div>
-        <div aria-live="polite" aria-atomic="true">
-          <h3 id="word"></h3>
-          <p id="comparison"></p>
-        </div>
-        <dl>
-          <div><dt>Greek</dt><dd lang="grc" dir="ltr"></dd></div>
-          <div><dt>Hebrew</dt><dd lang="he" dir="rtl"></dd></div>
-        </dl>
-      </section>
+      <div id="definition-popup" popover="manual" role="note">
+        <span id="popup-text"></span>
+        <button id="dismiss" type="button" aria-label="Close definition">×</button>
+      </div>
       <section class="notebook" aria-labelledby="notebook-title">
         <div class="section-heading">
           <h2 id="notebook-title">Practice notes</h2>

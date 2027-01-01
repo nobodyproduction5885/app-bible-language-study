@@ -11,7 +11,7 @@ Inspect a Bible study interface for comparing texts and commentary. The licensed
 With Node 24.18 or a later 24.x release, run `npm run serve` from the repository root and open the local address printed in the terminal. No package installation or study edition is needed.
 
 1. On **No study edition found**, choose **Try the fictional demo**.
-2. In *The Garden*, select **first light** to find its match in Edition A. Select **quiet** to see a word without a match.
+2. In *The Garden*, hover or focus **first light** for a preview, then select it to lock the definition and its match in Edition A. Escape, Clear or the passage background resumes Following. Try **quiet** for an unmatched word.
 3. Find `Garden 1:1`, then search for `water`, `ὕδωρ` or `מים`. Use Tab and Enter to explore by keyboard.
 4. Choose **Cite in a note**, add a practice observation and save it. Reload the page and select the citation to return to the word in its edition.
 5. Choose **Export**. Open the demo in a fresh tab and use **Restore** to add the practice notes from the downloaded file.

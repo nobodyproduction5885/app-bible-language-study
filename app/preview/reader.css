@@ -87,9 +87,18 @@ h1 {
 }
 
 .editions button:hover, #notes button:hover { background: #e0ede7; }
-button[aria-pressed="true"] { background: #fbe197; color: var(--ink); text-decoration-thickness: 2px; }
+.editions button[aria-pressed="true"] { background: #fbe197; color: var(--ink); text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
-.study { background: #e5eee8; margin-top: 1rem; }
+.word-reader { display: grid; gap: 1rem; }
+@media (min-width: 50rem) {
+  .word-reader { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .editions { align-content: start; }
+  .editions section { flex-basis: 100%; }
+}
+.study { background: #e5eee8; min-width: 0; }
+.study .section-heading { gap: .5rem; min-height: 2.75rem; }
+.study dl { margin-top: 1rem; padding: .75rem 0; border-bottom: 1px solid var(--rule); }
+.study #comparison { margin: .9rem 0 1.1rem; font-size: .95rem; }
 h3 { font-size: 1.65rem; margin-top: .2em; }
 .study p { margin: .15rem 0 0; }
 dl { margin-bottom: 0; border-top: 1px solid var(--rule); padding-top: 1rem; }
@@ -141,3 +150,44 @@ dialog::backdrop { background: rgb(18 43 40 / .45); }
 #citation { font: 1.3rem/1.5 Georgia, serif; }
 textarea { box-sizing: border-box; width: 100%; margin-top: .35rem; resize: vertical; }
 #save-error { color: #8b2e1b; }
+
+.actions { align-items: center; }
+#mode { font-weight: 650; color: var(--teal); }
+.editions .preview { background: #e0ede7; }
+.editions button.chosen { background: var(--teal); color: white; }
+.editions { anchor-name: --passage; }
+.editions .unlinked { white-space: normal; }
+#definition-popup {
+  box-sizing: border-box;
+  inset: auto 0 1rem;
+  width: min(22rem, 90vw);
+  margin: auto;
+  padding: .75rem 2.5rem .75rem 1rem;
+  background: var(--ink);
+  color: white;
+  border: none;
+  border-radius: .6rem;
+  box-shadow: 0 .4rem 1rem #21353233;
+}
+@supports (position-area: top) {
+  #definition-popup {
+    position-anchor: --passage;
+    inset: auto;
+    position-area: top;
+    position-try-fallbacks: flip-block;
+    margin: .35rem;
+    max-width: 90vw;
+  }
+}
+#dismiss {
+  position: absolute;
+  inset: 0 0 auto auto;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 1.4rem;
+  width: 2.4rem;
+  height: 2.4rem;
+}
+#dismiss:focus-visible { outline-color: white; outline-offset: -3px; }
