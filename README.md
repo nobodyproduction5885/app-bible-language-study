@@ -12,10 +12,14 @@ With Node 24.18 or a later 24.x release, run `npm run serve` from the repository
 
 1. On **No study edition found**, choose **Try the fictional demo**.
 2. In *The Garden*, select **first light** to find its match in Edition A. Select **quiet** to see a word without a match.
-3. Select **water** to compare the Greek and Hebrew vocabulary examples. Use Tab and Enter to explore by keyboard.
-4. Choose **Back to reader** to leave. Stop the server with Ctrl+C.
+3. Find `Garden 1:1`, then search for `water`, `ὕδωρ` or `מים`. Use Tab and Enter to explore by keyboard.
+4. Choose **Cite in a note**, add a practice observation and save it. Reload the page and select the citation to return to the word in its edition.
+5. Choose **Export**. Open the demo in a fresh tab and use **Restore** to add the practice notes from the downloaded file.
+6. Choose **Back to reader** to leave. Stop the server with Ctrl+C.
 
-The demo is read-only. It does not open the study database or save selections. **Back to reader** keeps your Stable or Lab profile and passage link. When study files are unavailable, **Open My Data** gives you backup and recovery tools for the displayed profile. Choose **Back to welcome** to retry loading the edition.
+**Practice notes** use browser session storage for the current tab and profile. Export before closing the tab. Keep practice text fictional and downloaded files outside the repository. The demo accepts up to 32 notes of 600 characters each. Restoring a practice backup adds missing notes and skips duplicates.
+
+The demo never opens the study database. **Back to reader** keeps your Stable or Lab profile and passage link. When study files are unavailable, **Open My Data** gives you the regular backup and recovery tools for the displayed profile. Choose **Back to welcome** to retry loading the edition.
 
 ## Scope and data
 

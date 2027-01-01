@@ -7,6 +7,7 @@ import { createBrowserDataAdapter } from "../app/src/platform/browser-data.js";
 import { loadReaderEdition } from "../app/src/reader-startup.js";
 import { previewContext } from "../app/src/preview-navigation.js";
 import { documents } from "./helpers/preview-edition.mjs";
+import { createNotebook, normalizeSearch } from "../app/preview/practice.js";
 
 const index = new URL("../app/index.html", import.meta.url);
 const html = readFileSync(index, "utf8");
@@ -110,4 +111,64 @@ test("the fictional demo is opt-in and serves local assets with connections disa
     assert.ok(demo.includes('="./' + file + '"'));
     assert.ok(statSync(new URL(file, page)).isFile());
   }
+});
+
+test("study search accepts unpointed Hebrew, Greek without accents and mixed case", () => {
+  assert.equal(normalizeSearch("מַיִם"), "מים");
+  assert.equal(normalizeSearch("ὕδωρ"), "υδωρ");
+  assert.equal(normalizeSearch("  First   LIGHT "), "first light");
+});
+
+const sample = { citation: "The Garden 1:1 · Edition A · “water”", text: "Practice observation" };
+function practiceStorage() {
+  const data = new Map();
+  return {
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, text) => data.set(key, text),
+  };
+}
+const book = (storage, profile = "stable") => createNotebook(storage, profile, new Set([sample.citation]));
+
+test("practice notes reload in their own profile and restore without replacing other notes", () => {
+  const tab = practiceStorage();
+  book(tab).save(sample);
+  assert.deepEqual(book(tab).read(), [sample]);
+  assert.deepEqual(book(tab, "lab").read(), []);
+  const raw = book(tab).exportBackup();
+  const next = book(practiceStorage());
+  const other = { ...sample, text: "Another observation" };
+  next.save(other);
+  assert.equal(next.restore(raw).added, 1);
+  assert.equal(next.restore(raw).added, 0);
+  assert.deepEqual(next.read(), [other, sample]);
+});
+
+test("malformed, mixed and real study backup formats leave every practice note intact", () => {
+  const notes = book(practiceStorage());
+  notes.save(sample);
+  const original = notes.exportBackup();
+  const backup = JSON.parse(original);
+  const first = { ...sample, text: "Should never be partially restored" };
+  for (const input of [
+    "{", JSON.stringify({ ...backup, kind: "bibleapp:user-data" }),
+    JSON.stringify({ ...backup, version: 2 }),
+    JSON.stringify({ ...backup, notes: [first, { ...sample, citation: "Unknown" }] }),
+    JSON.stringify({ ...backup, notes: [first, { ...sample, text: "x".repeat(601) }] }),
+  ]) {
+    assert.throws(() => notes.restore(input));
+    assert.equal(notes.exportBackup(), original);
+  }
+});
+
+test("interrupted saves and restores preserve the last successful write", () => {
+  const tab = practiceStorage();
+  const notes = book(tab);
+  notes.save(sample);
+  const incoming = book(practiceStorage());
+  const other = { ...sample, text: "Another observation" };
+  incoming.save(other);
+  tab.setItem = () => { throw new Error("Storage unavailable"); };
+  assert.throws(() => notes.save(other), /Storage unavailable/);
+  assert.throws(() => notes.restore(incoming.exportBackup()), /Storage unavailable/);
+  assert.deepEqual(book(tab).read(), [sample]);
 });

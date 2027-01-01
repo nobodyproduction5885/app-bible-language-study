@@ -14,7 +14,14 @@
       <strong>Fictional demo</strong>
     </header>
     <main>
-      <h1>The Garden</h1>
+      <div class="passage-heading">
+        <h1 tabindex="-1">The Garden <span>1:1</span></h1>
+        <form role="search">
+          <input type="search" aria-label="Find a reference or study word" placeholder="Reference or study word" required maxlength="80" />
+          <button type="submit">Find</button>
+        </form>
+      </div>
+      <div id="search-result" role="status"></div>
       <p>Compare two versions of an invented story. Select an underlined word to see how the wording changes.</p>
       <div class="editions">
         <section aria-labelledby="first">
@@ -26,16 +33,47 @@
           <p>At <span><button data-word="dawn">first light</button>,</span> Lina carries <button data-word="water">water</button> to the <button data-word="quiet">quiet</button> <span><button data-word="garden">garden</button>.</span></p>
         </section>
       </div>
-      <section class="study" aria-live="polite" aria-atomic="true">
-        <h2>Word study</h2>
-        <h3 id="word"></h3>
-        <p id="comparison"></p>
+      <section class="study">
+        <div class="section-heading">
+          <h2>Word study</h2>
+          <button id="cite" type="button" aria-haspopup="dialog">Cite in a note</button>
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          <h3 id="word"></h3>
+          <p id="comparison"></p>
+        </div>
         <dl>
           <div><dt>Greek</dt><dd lang="grc" dir="ltr"></dd></div>
           <div><dt>Hebrew</dt><dd lang="he" dir="rtl"></dd></div>
         </dl>
       </section>
-      <footer>This fictional passage is for practice only. The vocabulary examples are independent of any Scripture edition. Nothing is saved.</footer>
+      <section class="notebook" aria-labelledby="notebook-title">
+        <div class="section-heading">
+          <h2 id="notebook-title">Practice notes</h2>
+          <div class="actions">
+            <button id="export" type="button" disabled>Export</button>
+            <button id="restore" type="button">Restore</button>
+            <input id="backup" type="file" accept=".json,application/json" hidden />
+          </div>
+        </div>
+        <p>Notes stay in this tab for the <span id="profile"></span> profile. Export before closing. Restore adds new notes and skips duplicates.</p>
+        <div id="note-status" role="status"></div>
+        <ul id="notes"></ul>
+      </section>
+      <dialog aria-labelledby="note-title" aria-describedby="citation">
+        <h2 id="note-title">New practice note</h2>
+        <p id="citation"></p>
+        <form id="editor">
+          <label for="note">Observation</label>
+          <textarea id="note" dir="auto" rows="4" required maxlength="600" autofocus></textarea>
+          <p id="save-error" role="alert"></p>
+          <div class="actions">
+            <button type="submit">Save note</button>
+            <button type="button" id="cancel">Cancel</button>
+          </div>
+        </form>
+      </dialog>
+      <footer>This fictional passage is for practice only. The vocabulary examples are independent of any Scripture edition. Practice notes are separate from My Data.</footer>
     </main>
   </body>
 </html>

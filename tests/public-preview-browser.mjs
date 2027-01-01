@@ -8,19 +8,20 @@ const app = new URL("../app/", import.meta.url);
 const origin = "https://preview.invalid";
 const browser = await chromium.launch({ channel: "msedge" });
 try {
-  const page = await browser.newPage({ serviceWorkers: "block" });
+  const browserContext = await browser.newContext({ serviceWorkers: "block" });
+  const page = await browserContext.newPage();
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   let status = 404;
   let missing = "/data/manifest.json";
-  await page.route("**/*", async route => {
+  await browserContext.route("**/*", async route => {
     const url = new URL(route.request().url());
     const path = url.pathname;
     if (url.origin === origin) {
       if (path === missing && status !== 200) return route.fulfill({ status });
       if (Object.hasOwn(documents, "." + path)) return route.fulfill({ json: documents["." + path] });
-      if (/^\/(index\.html|app\.js|styles[\w-]*\.css|src\/[\w/-]+(?:\.generated)?\.js|preview\/(index\.html|reader\.(js|css)))$/.test(path)) {
+      if (/^\/(index\.html|app\.js|styles[\w-]*\.css|src\/[\w/-]+(?:\.generated)?\.js|preview\/(index\.html|reader\.(js|css)|practice\.js))$/.test(path)) {
         const contentType = path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html";
         return route.fulfill({ body: await readFile(new URL(path.slice(1), app)), contentType: contentType + "; charset=utf-8" });
       }
@@ -54,6 +55,71 @@ try {
   assert.match(await page.locator("#comparison").innerText(), /no match/);
   assert.ok(await page.locator("dl").isHidden());
   assert.deepEqual(await storage(), { databases: [], local: [], session: [] });
+
+  const find = async text => {
+    const input = page.getByRole("searchbox");
+    await input.fill(text);
+    await input.press("Enter");
+  };
+  await find("Garden 1:1");
+  assert.match(await page.locator("#search-result").innerText(), /both editions/);
+  await find("missing");
+  assert.match(await page.locator("#search-result").innerText(), /No match/);
+  await find("מים");
+  assert.deepEqual(await pressed.allTextContents(), ["water", "water"]);
+  await find("FIRST LIGHT");
+  assert.equal(await page.locator(":focus").innerText(), "first light");
+  await page.locator("#cite").press("Enter");
+  const citation = "The Garden 1:1 · Edition B · “first light”";
+  assert.equal(await page.locator("#citation").innerText(), citation);
+  const text = "First light describes the morning.";
+  await page.locator("#note").fill(text);
+  await page.getByRole("button", { name: "Save note" }).click();
+  assert.equal(await page.locator(":focus").getAttribute("id"), "cite");
+  await page.reload();
+  assert.equal(await page.locator("#notes p").innerText(), text);
+  await page.locator("#notes button").click();
+  assert.equal(await page.locator(":focus").innerText(), "first light");
+  assert.ok(await fits());
+
+  const download = page.waitForEvent("download");
+  await page.locator("#export").click();
+  const file = await download;
+  const buffer = await readFile(await file.path());
+  assert.deepEqual(JSON.parse(buffer).notes, [{ citation, text }]);
+  const restored = await browserContext.newPage();
+  restored.setDefaultTimeout(8000);
+  restored.on("pageerror", error => errors.push(error.message));
+  await restored.goto(origin + "/preview/index.html");
+  assert.equal(await restored.locator("#notes li").count(), 0);
+  const restore = async bytes => {
+    const chooser = restored.waitForEvent("filechooser");
+    await restored.locator("#restore").click();
+    await (await chooser).setFiles({ name: file.suggestedFilename(), mimeType: "application/json", buffer: bytes });
+  };
+  await restore(buffer);
+  assert.equal(await restored.locator("#notes p").innerText(), text);
+  await restore(Buffer.from("{"));
+  await restored.locator("#note-status").filter({ hasText: "Could not restore" }).waitFor();
+  assert.equal(await restored.locator("#notes p").innerText(), text);
+  // Simulate a failed write in this disposable page only. Keep the draft available to copy.
+  await restored.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException("Storage full", "QuotaExceededError"); };
+  });
+  await restored.getByRole("button", { name: "quiet" }).click();
+  await restored.locator("#cite").click();
+  await restored.locator("#note").fill("Keep this draft");
+  await restored.getByRole("button", { name: "Save note" }).click();
+  assert.match(await restored.locator("#save-error").innerText(), /Could not save/);
+  assert.equal(await restored.locator("#note").inputValue(), "Keep this draft");
+  await restored.keyboard.press("Escape");
+  await restored.reload();
+  assert.deepEqual(await restored.locator("#notes p").allTextContents(), [text]);
+  await restored.goto(origin + "/preview/index.html?profile=lab");
+  assert.equal(await restored.locator("#notes li").count(), 0);
+  assert.equal(await restored.locator("#profile").innerText(), "Lab");
+  await restored.close();
+  assert.deepEqual(await storage(), { databases: [], local: [], session: ["bibleapp:fictional-garden-notes:stable"] });
   await page.getByRole("link", { name: /Back to reader/ }).click();
   await welcome.waitFor();
   assert.ok(await fits());
@@ -115,7 +181,7 @@ try {
   await page.locator("#showMyData").click();
   await page.locator("#detailContent .user-data-panel").waitFor();
   assert.deepEqual(errors, []);
-  console.log("Edge passed demo navigation, Stable and Lab recovery, backup round trips, retry and normal reader checks.");
+  console.log("Edge passed practice search, citations, reload, export, restore, profile isolation, recovery and normal reading.");
 } finally {
   await browser.close();
 }

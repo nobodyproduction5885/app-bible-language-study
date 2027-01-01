@@ -30,6 +30,8 @@ Run `npm run scripts:list` to find public checks, local servers, offline tasks a
 
 The browser offers the demo when a required startup manifest is missing (HTTP 404). It keeps parsing errors and server failures visible. During recovery, My Data can export and restore backups without starting reader navigation. The [Edge preview test](../tests/public-preview-browser.mjs) checks keyboard input, narrow layouts, profile and passage navigation, Stable and Lab backup round trips and retry behavior. The demo is separate from the Windows desktop build.
 
+The Garden demo searches a single fictional passage and its study words. Each practice citation records the passage, edition and selected wording. [Practice notes](../app/preview/practice.js) use a separate session storage key per profile and a demo-only backup format. The Edge test saves a note, reloads, exports, restores in a second tab and verifies that a malformed file and an interrupted save preserve the existing note.
+
 The following six entry points are absent from the public checkout. Their intended distribution is still under review.
 
 | Missing file | Direct npm commands |
