@@ -15,7 +15,7 @@ With Node 24.18 or a later 24.x release, run `npm run serve` from the repository
 3. Select **water** to compare the Greek and Hebrew vocabulary examples. Use Tab and Enter to explore by keyboard.
 4. Choose **Back to reader** to leave. Stop the server with Ctrl+C.
 
-The demo is a read-only browser example. It does not open the study database or save selections. **Open My Data** opens the regular reader's local backup and recovery tools separately.
+The demo is read-only. It does not open the study database or save selections. **Back to reader** keeps your Stable or Lab profile and passage link. When study files are unavailable, **Open My Data** gives you backup and recovery tools for the displayed profile. Choose **Back to welcome** to retry loading the edition.
 
 ## Scope and data
 

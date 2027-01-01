@@ -28,7 +28,7 @@ The offline edition also needs the licensed catalog, relations, shards, verse da
 
 Run `npm run scripts:list` to find public checks, local servers, offline tasks and native tools. The public server includes a [fictional browser demo](../README.md#try-the-fictional-demo). Reading Scripture requires the separate edition. Browser tests require the locked development packages and a compatible browser. Windows desktop builds also need the native toolchain and staged edition assets.
 
-The browser offers the demo when a required startup manifest is missing (HTTP 404). It keeps parsing errors and server failures visible. The [Edge preview test](../tests/public-preview-browser.mjs) checks keyboard input, narrow layouts, storage isolation, access to My Data and retry behavior. The demo is separate from the Windows desktop build.
+The browser offers the demo when a required startup manifest is missing (HTTP 404). It keeps parsing errors and server failures visible. During recovery, My Data can export and restore backups without starting reader navigation. The [Edge preview test](../tests/public-preview-browser.mjs) checks keyboard input, narrow layouts, profile and passage navigation, Stable and Lab backup round trips and retry behavior. The demo is separate from the Windows desktop build.
 
 The following six entry points are absent from the public checkout. Their intended distribution is still under review.
 

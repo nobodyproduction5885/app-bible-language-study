@@ -13,11 +13,12 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   let status = 404;
+  let missing = "/data/manifest.json";
   await page.route("**/*", async route => {
     const url = new URL(route.request().url());
     const path = url.pathname;
     if (url.origin === origin) {
-      if (path === "/data/manifest.json" && status !== 200) return route.fulfill({ status });
+      if (path === missing && status !== 200) return route.fulfill({ status });
       if (Object.hasOwn(documents, "." + path)) return route.fulfill({ json: documents["." + path] });
       if (/^\/(index\.html|app\.js|styles[\w-]*\.css|src\/[\w/-]+(?:\.generated)?\.js|preview\/(index\.html|reader\.(js|css)))$/.test(path)) {
         const contentType = path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html";
@@ -56,23 +57,65 @@ try {
   await page.getByRole("link", { name: /Back to reader/ }).click();
   await welcome.waitFor();
   assert.ok(await fits());
-  await page.locator("#recoverStudy").click();
-  await page.getByText("Saved study", { exact: true }).waitFor();
-  assert.ok((await storage()).databases.length > 0);
+  async function checkRecovery(profile) {
+    await page.locator("#recoverStudy").click();
+    await page.getByText("Saved study", { exact: true }).waitFor();
+    assert.equal(await page.locator(".user-data-panel").getAttribute("data-feature-profile"), profile);
+    assert.equal(await page.locator("#homeButton").isVisible(), false, "Home needs a loaded edition");
+    assert.ok(await page.locator(".app-shell").isHidden());
+    assert.ok(await page.locator("#bookPickerButton").isHidden());
+    assert.ok(await page.locator("#recoveryTitle").evaluate(el => el === document.activeElement));
+    assert.ok(await fits());
+    await page.getByText("Advanced backup options", { exact: true }).click();
+    assert.ok(await fits());
+    await page.getByText("Show or copy backup JSON", { exact: true }).click();
+    await page.waitForFunction(() => document.querySelector(".export-textarea")?.value);
+    const backup = await page.locator(".export-textarea").inputValue();
+    assert.equal(JSON.parse(backup).kind, "bibleapp:user-data");
+    await page.getByText("Paste backup JSON", { exact: true }).click();
+    await page.getByLabel("Backup JSON to import").fill(backup);
+    await page.getByRole("button", { name: "Preview replacement" }).click();
+    assert.match(await page.locator(".import-status").innerText(), /Replacement would leave/);
+    await page.getByRole("button", { name: "Merge backup" }).click();
+    await page.locator(".import-status.success").waitFor();
+    await page.getByRole("button", { name: "Back to welcome" }).click();
+    await welcome.waitFor();
+    assert.deepEqual(errors, []);
+  }
 
-  await page.reload();
-  await welcome.waitFor();
+  await checkRecovery("stable");
+  assert.deepEqual((await storage()).databases.map(db => db.name), ["bibleapp"]);
+
+  for (const [profile, path] of [["lab", "/data/package-manifest.json"], ["stable", "/data/distribution-manifest.json"]]) {
+    missing = path;
+    const context = "?profile=" + profile + "#/read/sample/garden/1/1";
+    const before = await storage();
+    await page.goto(origin + "/index.html" + context);
+    await welcome.waitFor();
+    await page.locator("#editionWelcome a").click();
+    await page.getByRole("link", { name: /Back to reader/ }).click();
+    await welcome.waitFor();
+    assert.equal(page.url(), origin + "/index.html" + context);
+    assert.deepEqual(await storage(), before);
+    await checkRecovery(profile);
+    assert.equal(page.url(), origin + "/index.html" + context);
+    assert.deepEqual((await storage()).databases.map(db => db.name).sort(), ["bibleapp", "bibleapp-lab"]);
+  }
+
   status = 503;
   await page.locator("#retryEdition").click();
   await page.locator(".error-state").waitFor();
   assert.ok(await welcome.isHidden());
+  assert.ok(await page.locator("#homeButton").isHidden());
 
   status = 200;
-  await page.goto(origin + "/index.html?fixture=ready#/read/sample/garden/1");
+  await page.locator("#retryEdition").click();
   await page.locator("#chapterContent").filter({ hasText: "A fictional garden." }).waitFor();
   assert.ok(await welcome.isHidden());
+  await page.locator("#showMyData").click();
+  await page.locator("#detailContent .user-data-panel").waitFor();
   assert.deepEqual(errors, []);
-  console.log("Edge passed demo, keyboard, narrow layout, storage, recovery, retry and normal reader checks.");
+  console.log("Edge passed demo navigation, Stable and Lab recovery, backup round trips, retry and normal reader checks.");
 } finally {
   await browser.close();
 }

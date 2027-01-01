@@ -1,3 +1,7 @@
+import { previewContext } from "../src/preview-navigation.js";
+
+document.querySelector("header a").href = "../index.html" + previewContext(window.location);
+
 const entries = {
   dawn: {
     title: "Dawn · First light",

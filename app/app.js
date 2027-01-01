@@ -18,6 +18,8 @@ import {
 import { createPhysicalPackManager } from "./src/physical-pack-manager.js";
 import { PHYSICAL_PACK_SNAPSHOT_EVENT } from "./src/physical-pack-contract.js";
 import { loadReaderEdition } from "./src/reader-startup.js";
+import { previewContext } from "./src/preview-navigation.js";
+import { createUserDataView } from "./src/views/user-data-view.js";
 import { createDetailViews } from "./src/detail-views.js";
 import {
   beginDetailIntent,
@@ -1885,10 +1887,14 @@ function bindEvents() {
   window.addEventListener("hashchange", handleHashChange);
 }
 
+async function initializeStudyData({ recoveryOnly = false } = {}) {
+  await initStores(state, platform.userStorage);
+  ctx.readerCitationUI = await createReaderCitationUI(ctx, platform.userStorage, { recoveryOnly });
+}
+
 async function initializeWorkspace() {
   if (platform.kind === "browser") installPassageWriteupUnloadGuard(window);
-  await initStores(state, platform.userStorage);
-  ctx.readerCitationUI = await createReaderCitationUI(ctx, platform.userStorage);
+  await initializeStudyData();
   platform.runtime?.restoreRoute?.(state);
   await platform.runtime?.start?.({ documentObject: document, state });
   listenForUserDataChanges(state, () => {
@@ -1897,26 +1903,45 @@ async function initializeWorkspace() {
   bindEvents();
 }
 
-function showEditionWelcome() {
+function showEditionWelcome(error = null) {
+  document.getElementById("editionGate").hidden = false;
+  document.getElementById("editionProfile").textContent = "Bible Reader · " + platform.profile.label;
+  const title = document.getElementById("editionTitle");
   const welcome = document.getElementById("editionWelcome");
-  welcome.hidden = false;
-  document.getElementById("editionTitle").focus();
-  document.getElementById("retryEdition").addEventListener("click", () => window.location.reload());
+  if (error) {
+    title.textContent = "Data load failed";
+    const message = document.getElementById("editionError");
+    message.className = "error-state";
+    message.textContent = error instanceof Error ? error.message : "Unable to load reader data.";
+    message.hidden = false;
+  } else {
+    welcome.querySelector("a").href = "./preview/index.html" + previewContext(window.location);
+    welcome.hidden = false;
+  }
+  title.focus();
+  const retry = document.getElementById("retryEdition");
   const recover = document.getElementById("recoverStudy");
+  const back = document.getElementById("returnToWelcome");
+  retry.addEventListener("click", () => window.location.reload());
+  back.addEventListener("click", () => window.location.reload());
   recover.addEventListener("click", async () => {
     recover.disabled = true;
     try {
-      await initializeWorkspace();
+      // Recovery needs storage, but no chapter rendering, keyboard shortcuts or route listeners.
+      await initializeStudyData({ recoveryOnly: true });
+      createUserDataView(ctx, {
+        recoveryHost: document.getElementById("recoveryPanel"),
+        recoveryBack: back,
+      })();
     } catch {
       document.getElementById("recoveryError").textContent = "Could not open My Data. Reload to try again.";
       return;
     }
-    welcome.hidden = true;
-    els.title.textContent = "Study edition unavailable";
-    els.content.textContent = "Restore the offline edition and reload to read passages.";
-    setStatus("No study edition");
-    els.showMyData.focus();
-    els.showMyData.click();
+    document.getElementById("editionOptions").hidden = true;
+    document.getElementById("editionRecovery").hidden = false;
+    const heading = document.getElementById("recoveryTitle");
+    heading.textContent = "My Data · " + platform.profile.label;
+    heading.focus();
   });
 }
 
@@ -1924,16 +1949,11 @@ async function init() {
   // The desktop runtime restores its route before reading packaged data.
   const browser = platform.kind === "browser";
   if (!browser) await initializeWorkspace();
+  let edition;
   try {
-    try {
-      const edition = await loadReaderEdition(platform);
-      if (!edition) return showEditionWelcome();
-      Object.assign(state, edition);
-    } catch (error) {
-      // Preserve access to backup and recovery on other loading failures.
-      if (browser) await initializeWorkspace();
-      throw error;
-    }
+    edition = await loadReaderEdition(platform);
+    if (!edition) return showEditionWelcome();
+    Object.assign(state, edition);
     if (browser) await initializeWorkspace();
     try {
       let verificationDelayMs = Number(globalThis.__BIBLEAPP_TEST_PHYSICAL_PACK_VERIFICATION_DELAY_MS__ || 0);
@@ -1984,6 +2004,7 @@ async function init() {
     });
   } catch (error) {
     console.error(error);
+    if (browser && !edition) return showEditionWelcome(error);
     els.content.innerHTML = "";
     const node = document.createElement("div");
     node.className = "error-state";

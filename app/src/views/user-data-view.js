@@ -405,6 +405,7 @@ export function createUserDataView(ctx, options = {}) {
       (fileInput || fileLabel).disabled = importing;
       importArea.readOnly = importing;
       download.disabled = importing;
+      if (options.recoveryBack) options.recoveryBack.disabled = importing;
     };
     const runImport = async (mode) => {
       if (importing || readingBackup) return;
@@ -417,7 +418,7 @@ export function createUserDataView(ctx, options = {}) {
         status.className = "import-status";
         const summary = await portability.importBackup(payload, mode);
         applied = true;
-        ctx.renderChapter();
+        if (!options.recoveryHost) ctx.renderChapter();
         refreshSummary();
         refreshBackupDescription();
         status.textContent = mode === "merge" ? "Backup merged with your saved study data." : "Local data replaced. A recovery copy of the previous data was saved.";
@@ -537,10 +538,11 @@ export function createUserDataView(ctx, options = {}) {
       const sections = [renderTechnicalSummary(getUserDataSummary(ctx.state), profile?.isLab)];
       const annotations = createAnnotationRecovery(ctx);
       if (annotations) sections.push(annotations);
-      if (profile?.isLab) {
+      // Edition management needs the reader's initialized pack manager.
+      if (!options.recoveryHost && profile?.isLab) {
         if (ctx.isFeatureEnabled?.("physical-pack-management") !== false) sections.push(renderPhysicalPackManager(ctx));
         if (ctx.isFeatureEnabled?.("capability-controls") !== false) sections.push(renderCapabilityManager(ctx, refreshDiagnostics));
-      } else {
+      } else if (!options.recoveryHost) {
         const recovery = renderPackRecovery(ctx);
         if (recovery) sections.push(recovery);
       }
@@ -550,6 +552,7 @@ export function createUserDataView(ctx, options = {}) {
     diagnostics.append(diagnosticsSummary, diagnosticsSlot);
     if (profile?.isLab) { diagnostics.open = true; refreshDiagnostics(); }
     wrap.append(diagnostics);
-    setDetail("My Data", wrap, { viewId: DETAIL_VIEW_IDS.myData });
+    if (options.recoveryHost) options.recoveryHost.replaceChildren(wrap);
+    else setDetail("My Data", wrap, { viewId: DETAIL_VIEW_IDS.myData });
   };
 }

@@ -5,6 +5,7 @@ import test from "node:test";
 import { configureDataAdapter, invalidatePhysicalPackData } from "../app/src/data-service.js";
 import { createBrowserDataAdapter } from "../app/src/platform/browser-data.js";
 import { loadReaderEdition } from "../app/src/reader-startup.js";
+import { previewContext } from "../app/src/preview-navigation.js";
 import { documents } from "./helpers/preview-edition.mjs";
 
 const index = new URL("../app/index.html", import.meta.url);
@@ -67,6 +68,35 @@ test("a missing package does not hide a corrupt distribution", async () => {
     [pkg]: new Response(null, { status: 404 }),
     [dist]: Response.json({}),
   }), /distribution manifest kind/);
+});
+
+test("the demo round trip keeps Stable, Lab and reader routes under the same local directory", () => {
+  const root = "https://reader.invalid/subdir/";
+  for (const query of ["", "?profile=stable", "?profile=lab"]) {
+    for (const route of ["", "#/home", "#/read/sample/garden/1", "#/read/sample/2_timothy/2/1"]) {
+      const start = new URL(root + "index.html" + query + route);
+      const demo = new URL("./preview/index.html" + previewContext(start), start);
+      const back = new URL("../index.html" + previewContext(demo), demo);
+      assert.equal(back.href, start.href);
+    }
+  }
+});
+
+test("demo links discard destinations, unrelated parameters and malformed fragments", () => {
+  const context = suffix => previewContext(new URL("https://reader.invalid/" + suffix));
+  assert.equal(context("?return=https://example.invalid/&profile=LAB&extra=ignored#/home"), "?profile=lab#/home");
+  assert.equal(context("?profile=unknown#//example.invalid"), "");
+  assert.equal(context("?profile=lab#/read/sample/%2F/1"), "?profile=lab");
+  assert.equal(context("?profile=stable%26next%3Dexample#/read/sample/garden/1"), "#/read/sample/garden/1");
+});
+
+test("backup recovery has its own return control outside the reader shell", () => {
+  const recovery = html.match(/<div class="edition-card" id="editionRecovery" hidden>([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(recovery);
+  assert.match(recovery, /id="returnToWelcome"/);
+  assert.match(recovery, /id="recoveryPanel"/);
+  assert.doesNotMatch(recovery, /id="(?:homeButton|bookPickerButton|chapterPickerButton|nextChapter)"/);
+  assert.ok(html.indexOf(recovery) < html.indexOf('class="app-header"'));
 });
 
 test("the fictional demo is opt-in and serves local assets with connections disabled", () => {
