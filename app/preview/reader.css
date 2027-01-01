@@ -1,0 +1,96 @@
+:root {
+  --paper: #f7f6f0;
+  --ink: #213532;
+  --teal: #205f59;
+  --rule: #c8d0c6;
+  background: var(--paper);
+  color: var(--ink);
+  font: 100%/1.55 system-ui, sans-serif;
+}
+
+body {
+  max-width: 56rem;
+  margin: auto;
+  padding: 0 clamp(1rem, 5vw, 3rem) 2rem;
+}
+
+header, dl, .editions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+header {
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+  padding: 1.2rem 0;
+}
+
+a, strong, h2, dt {
+  color: var(--teal);
+}
+
+strong, h2, dt {
+  margin: 0;
+  font: 700 .8rem/1.5 system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+}
+
+h1, h3, dd, .editions p {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+h1 {
+  margin-top: .55em;
+  font-size: clamp(2.2rem, 6vw, 3.5rem);
+  line-height: 1.1;
+}
+
+.editions section, .study {
+  padding: clamp(1rem, 3vw, 1.7rem);
+  border-radius: .8rem;
+  overflow-wrap: anywhere;
+}
+
+.editions section {
+  flex: 1 1 18rem;
+  background: white;
+  border: 1px solid var(--rule);
+}
+
+.editions p {
+  margin-top: .5rem;
+  font-size: clamp(1.35rem, 3vw, 1.7rem);
+  line-height: 1.75;
+  text-wrap: balance;
+}
+
+.editions span { white-space: nowrap; }
+
+button {
+  padding: 0 .08em;
+  border: 0;
+  border-radius: .16em;
+  background: transparent;
+  color: var(--teal);
+  text-decoration: underline;
+  text-underline-offset: .18em;
+  text-decoration-thickness: 1px;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover { background: #e0ede7; }
+button[aria-pressed="true"] { background: #fbe197; color: var(--ink); text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+.study { background: #e5eee8; margin-top: 1rem; }
+h3 { font-size: 1.65rem; margin-top: .2em; }
+.study p { margin: .15rem 0 0; }
+dl { margin-bottom: 0; border-top: 1px solid var(--rule); padding-top: 1rem; }
+dl[hidden] { display: none; }
+dl div { flex: 1 1 6rem; }
+dd { font-size: 2rem; text-align: left; }
+footer { margin-top: 1.25rem; color: #485d57; font-size: .9rem; }

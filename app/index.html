@@ -20,6 +20,29 @@
   </head>
   <body>
     <svg class="icon-definitions" aria-hidden="true" focusable="false"><symbol id="study-marks-icon" viewBox="0 0 24 24"><path d="M6 3.75h12A2.25 2.25 0 0 1 20.25 6v14.25L16.5 18l-4.5 2.25L7.5 18l-3.75 2.25V6A2.25 2.25 0 0 1 6 3.75Zm0 2.5a.25.25 0 0 0-.25.25v9.34l1.75-1.05 4.5 2.25 4.5-2.25 1.75 1.05V6.5a.25.25 0 0 0-.25-.25H6Z"></path></symbol></svg>
+    <section id="editionGate" hidden>
+      <div class="edition-card" id="editionOptions">
+        <strong id="editionProfile">Bible Reader</strong>
+        <h1 id="editionTitle" tabindex="-1">No study edition found</h1>
+        <div id="editionWelcome" hidden>
+          <p>The reader needs a complete study edition to open a passage. Study texts are supplied separately.</p>
+          <p>Compare two versions of a fictional passage and explore Greek and Hebrew words. The demo uses no saved study data.</p>
+          <a href="./preview/index.html">Try the fictional demo</a>
+        </div>
+        <p id="editionError" hidden></p>
+        <p>Check that your offline copy is available, then try again.</p>
+        <div class="edition-actions">
+          <button id="retryEdition" type="button">Try again</button>
+          <button id="recoverStudy" type="button">Open My Data</button>
+        </div>
+        <div id="recoveryError" role="alert"></div>
+      </div>
+      <div class="edition-card" id="editionRecovery" hidden>
+        <button id="returnToWelcome" type="button">Back to welcome</button>
+        <h1 id="recoveryTitle" tabindex="-1">My Data</h1>
+        <div id="recoveryPanel"></div>
+      </div>
+    </section>
     <header class="app-header">
       <button id="homeButton" class="brand home-button" type="button" title="Open home">
         <span class="brand-mark">BA</span>

@@ -28,7 +28,7 @@ const standalone = [
 ];
 
 export const guarded = [
-  ["Public browser test (Edge and Playwright)", ["test:interlinear:edge"], [], ["playwright-core"]],
+  ["Public browser tests (Edge and Playwright)", ["test:interlinear:edge", "test:public-preview:edge"], [], ["playwright-core"]],
   ["Offline edition", [
     "test", "verify", "test:static", "test:domain", "test:integrity", "test:capabilities",
     "audit", "audit:health", "inventory:refresh", "inventory:check", "sources:import", "sources:check",

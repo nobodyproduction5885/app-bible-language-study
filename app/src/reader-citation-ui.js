@@ -7,9 +7,10 @@ import { createTheoryManagerView } from "./views/theory-manager-view.js";
 import { createAuthoredTheoryCommand, projectAuthoringPicker, selectedAuthoringTopic, GENERAL_TOPIC_QUESTION } from "./theory-authoring.js";
 import { currentDetailIntent, isDetailIntentCurrent } from "./dom.js";
 
-export async function createReaderCitationUI(ctx, storage) {
+export async function createReaderCitationUI(ctx, storage, { recoveryOnly = false } = {}) {
   if (ctx.state.featureProfile.id !== "lab" || !ctx.isFeatureEnabled("theory-collector")) return null;
   const session = await createPersistentReaderCitationSession({ profile: "lab", storage });
+  if (recoveryOnly) return Object.freeze({ flush: session.flush, portability: session.portability });
   const showProof = createTheoryProofView(ctx, session);
   const topicChoice = { id: null };
   const showManager = createTheoryManagerView(ctx, session, { showProof, topicChoice, onChange: refresh });
