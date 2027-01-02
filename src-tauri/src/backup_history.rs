@@ -14,6 +14,7 @@ use tauri::State;
 #[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
 pub enum HistoryRequest {
     List,
+    Backup {},
     Preview {
         source: String,
         kind: String,
@@ -71,8 +72,13 @@ fn call_helper(request: HistoryRequest) -> Result<Value, NativeError> {
         .read_line(&mut line)
         .map_err(|_| unavailable())?;
     let response: Value = serde_json::from_str(&line).map_err(|_| unavailable())?;
-    // A verified restore waits for this process to exit before touching data.
-    if !matches!(request, HistoryRequest::Restore { .. }) || response["ready"] != true {
+    // Acknowledged workers retain their lock after the first response. The
+    // backup writes progress locally and the restore waits for reader exit.
+    let worker = matches!(
+        request,
+        HistoryRequest::Restore { .. } | HistoryRequest::Backup {}
+    );
+    if !worker || response["ready"] != true {
         child.wait().map_err(|_| unavailable())?;
     }
     Ok(response)
@@ -100,8 +106,10 @@ mod tests {
 
     #[test]
     fn history_rejects_unknown_actions_and_path_overrides() {
+        assert!(serde_json::from_str::<HistoryRequest>(r#"{"action":"backup"}"#).is_ok());
         for json in [
             r#"{"action":"delete"}"#,
+            r#"{"action":"backup","path":"other"}"#,
             r#"{"action":"restore","name":"a","kind":"Notes","source":"primary"}"#,
             r#"{"action":"preview","name":"a","kind":"Notes","source":"primary","path":"other"}"#,
         ] {

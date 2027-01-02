@@ -17,6 +17,7 @@ PRIVATE_DIRS.update({"bible language study backups", "before restores", "leveldb
 BACKUP_FILES = {
     "reader_backup.py", "reader_cloud.py", "reader_cloud.json",
     "backup status.txt", "onedrive status.txt", "restore result.json",
+    "manual backup status.json", "reader operation.lock",
 }
 PRIVATE_FILES = """
 .env .env.* .npmrc .netrc .pypirc id_rsa id_ed25519 *.pem *.key *.p12 *.pfx
@@ -108,6 +109,9 @@ def check_tree(commit, seen, reader):
             if (obj.get("kind") in ("Notes", "Settings")
                     and {"source", "version", "time", "outcome"} <= obj.keys()):
                 stop("A desktop restore report was found.")
+            if ({"started", "locations"} <= obj.keys() and isinstance(obj["locations"], dict)
+                    and {"primary", "secondary", "cloud"} <= obj["locations"].keys()):
+                stop("A desktop backup report was found.")
             if edition_resource(obj):
                 stop("A generated Bible edition resource is tracked.")
             # Tauri StoreEnvelope files can contain notes or nested import backups.

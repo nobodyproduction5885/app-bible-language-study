@@ -3,6 +3,7 @@
 Executed by the desktop build in isolated Python. Only metadata reaches the UI.
 No reader-supplied paths, shell, dynamic imports from the archive or extractall.
 """
+from contextlib import contextmanager
 import ctypes
 from ctypes import wintypes
 from datetime import datetime, timezone
@@ -126,7 +127,7 @@ def overview():
         result = json.loads(RESULT.read_bytes())
     except (OSError, ValueError):
         pass
-    return {"locations": [location(s) for s in SOURCES], "lastRestore": result}
+    return {"locations": [location(s) for s in SOURCES], "lastRestore": result, "manual": manual_status()}
 
 
 def read_archive(data, kind, name):
@@ -246,6 +247,180 @@ def replace_profile(kind, files):
     return "restored"
 
 
+# The manual run owns an isolated local report. Scheduled jobs keep their own
+# reports and can retry these same immutable archives even after the app exits.
+MANUAL = "Manual backup status.json"
+ACTIVE = {"waiting", "saving", "syncing"}
+CLOUD_WAIT = 90
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+@contextmanager
+def exclusive_operation():
+    # Keep the handle until the background worker finishes. An OS lock is
+    # released even after an interrupted run; no stale lockfile cleanup.
+    local.safe_dir(VAULT)
+    with (VAULT / "Reader operation.lock").open("a+b") as handle:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise Problem("A backup or restore is already running. Refresh to see its progress.")
+        yield
+
+
+def save_progress(report):
+    local.publish(VAULT / MANUAL, json.dumps(report).encode("utf-8"))
+
+
+def progress(report, source, state):
+    report["locations"][source] = {"state": state, "finished": now() if state == "done" else None}
+    save_progress(report)
+
+
+def manual_status():
+    try:
+        path = VAULT / MANUAL
+        local.regular(path)
+        with path.open("rb") as stream:
+            report = json.loads(stream.read(4096))
+        started = datetime.fromisoformat(report["started"])
+        rows = {}
+        for source in SOURCES:
+            entry = report["locations"][source]
+            state = entry["state"]
+            require(state in ACTIVE | {"done", "failed", "pending"})
+            finished = datetime.fromisoformat(entry["finished"]).isoformat() if state == "done" else None
+            rows[source] = {"state": state, "finished": finished}
+        if any(row["state"] in ACTIVE for row in rows.values()):
+            try:
+                with exclusive_operation():
+                    # The worker exited without writing a final report.
+                    if json.loads(path.read_bytes()) != report:
+                        # Retry from a fresh atomic snapshot after releasing the lock.
+                        return {"started": started.isoformat(), "locations": rows}
+                    for row in rows.values():
+                        if row["state"] in ACTIVE:
+                            row["state"] = "failed"
+            except Problem:
+                pass
+        elif rows["cloud"]["state"] == "pending":
+            # A scheduled retry can finish while My Data is closed. Verify
+            # this exact pair again before reporting the later confirmation.
+            try:
+                with exclusive_operation():
+                    if json.loads(path.read_bytes()) == report and cloud_matches(report["targets"]):
+                        progress(report, "cloud", "done")
+                        rows["cloud"] = report["locations"]["cloud"]
+            except Exception:
+                pass
+        return {"started": started.isoformat(), "locations": rows}
+    except (OSError, Problem, KeyError, TypeError, ValueError):
+        return None
+
+
+def cloud_matches(targets):
+    for kind in KINDS:
+        item = targets[kind]
+        _, verified = inspect({"source": "cloud", "kind": kind, "name": item["name"]})
+        if verified["digest"] != item["digest"]:
+            return False
+    return True
+
+
+def prepare_copies(started):
+    copies = {}
+    for kind in KINDS:
+        files = current_files(kind)
+        meta = local.inventory(kind, files)
+        stamp = started.strftime("%Y%m%d-%H%M%S-%f UTC")
+        name = f"{kind} - {stamp} - {local.identify(meta)}.zip"
+        data = local.pack(files, meta)
+        require(read_archive(data, kind, name) == files)
+        details(kind, files)
+        copies[kind] = (name, data, meta)
+    return copies
+
+
+def save_drive(source, copies):
+    root, _ = destination(source)
+    saved = {}
+    for kind, (name, data, meta) in copies.items():
+        folder = root / kind
+        folder.mkdir(exist_ok=True)
+        target = folder_for(root, kind, source) / name
+        # The scheduled catch-up job may already have made an identical copy.
+        if not target.exists():
+            try:
+                local.publish(target, data, kind, meta)
+            except FileExistsError:
+                pass
+        local.regular(target)
+        require(target.stat().st_size == len(data) and target.read_bytes() == data)
+        saved[kind] = target
+    return saved
+
+
+def sync_cloud(saved, targets):
+    import reader_cloud as cloud
+    deadline = time.monotonic() + CLOUD_WAIT
+    while True:
+        root, root_id = destination("cloud")
+        synced = True
+        for kind, source in saved.items():
+            target = folder_for(root, kind, "cloud") / source.name
+            try:
+                # The installed job checks the account, allowlisted contents,
+                # sync flag and file hashes. A queued upload is not success.
+                if cloud.send_one(source, target, kind, root_id, None) is None:
+                    synced = False
+            except FileExistsError:
+                synced = False
+        if synced:
+            require(cloud_matches(targets))
+            return "done"
+        if time.monotonic() >= deadline:
+            return "pending"
+        time.sleep(2)
+
+
+def back_up_now():
+    started = datetime.now(timezone.utc)
+    report = {"started": started.isoformat(),
+              "locations": {key: {"state": "waiting", "finished": None} for key in SOURCES}}
+    save_progress(report)
+    reply({"ready": True, "manual": report})
+    try:
+        copies = prepare_copies(started)
+        report["targets"] = {kind: {"name": name, "digest": hashlib.sha256(data).hexdigest()}
+                             for kind, (name, data, _) in copies.items()}
+        saved = None
+        for source in ("primary", "secondary"):
+            progress(report, source, "saving")
+            try:
+                result = save_drive(source, copies)
+                saved = saved or result
+                progress(report, source, "done")
+            except Exception:
+                progress(report, source, "failed")
+        require(saved)
+        progress(report, "cloud", "syncing")
+        progress(report, "cloud", sync_cloud(saved, report["targets"]))
+    except Exception:
+        for row in report["locations"].values():
+            if row["state"] in ACTIVE:
+                row["state"] = "failed"
+        save_progress(report)
+
+
 def wait_for_webview():
     # Chromium may hold its database after the window vanishes. Refuse an
     # active second instance as well. Do not write or remove the LOCK file.
@@ -306,6 +481,10 @@ def run():
     if request["action"] == "list":
         reply(overview())
         return
+    if request["action"] == "backup":
+        with exclusive_operation():
+            back_up_now()
+        return
     files, preview = inspect(request)
     if request["action"] == "preview":
         preview["same"] = current_files(request["kind"]) == files
@@ -315,7 +494,8 @@ def run():
             "This version changed after preview. Refresh the list and try again.")
     require(current_files(request["kind"]) != files, "This version is already in use.")
     local.checked_dest(local.PRIMARY)
-    finish(request, files, sys.argv[2], int(sys.argv[3]))
+    with exclusive_operation():
+        finish(request, files, sys.argv[2], int(sys.argv[3]))
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ This repository contains the code only. The study corpus and generated indexes a
 
 The [Berean edition guide](BEREAN.md) covers a separate 66-book BSB and KJV comparison reader with translation-specific verse search, Hebrew, Aramaic and Greek word cards, Strong’s dictionaries and a concordance. Its importer and tests read the five downloads outside the source tree.
 
-The stable Windows Berean reader has optional [desktop backup history](DESKTOP-BACKUPS.md) for installations with local backup jobs. My Data can list available versions and restore notes or settings separately. The jobs, machine configuration and personal archives stay outside the repository.
+The stable Windows Berean reader has optional [desktop backup history](DESKTOP-BACKUPS.md) for installations with local backup jobs. In My Data, **Back Up Now** saves a dated copy of notes and settings and shows when each destination finishes verification. Readers can browse earlier versions and restore notes or settings separately. The jobs, machine configuration and personal archives stay outside the repository.
 
 ## Validation boundaries
 

@@ -67,5 +67,11 @@ def verify(path, kind):
         return inventory(kind, {k: archive.read(k) for k in archive.namelist() if k != "inventory.json"})
 
 
-def publish(path, data):
-    path.write_bytes(data)
+def publish(path, data, kind=None, expected=None):
+    if kind:
+        with path.open("xb") as output:
+            output.write(data)
+        if verify(path, kind) != expected:
+            raise ValueError("Fixture integrity mismatch")
+    else:
+        path.write_bytes(data)

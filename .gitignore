@@ -26,6 +26,8 @@ reader_cloud.json
 Backup status.txt
 OneDrive status.txt
 Restore result.json
+Manual backup status.json
+Reader operation.lock
 *.local.*
 *.har
 *.trace

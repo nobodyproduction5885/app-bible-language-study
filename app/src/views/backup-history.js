@@ -34,6 +34,18 @@ function when(version) {
   return cell;
 }
 
+function latestState(site, manual) {
+  const result = manual?.locations[site.source];
+  // The scheduled check may predate a manual sync. Supersede only that
+  // older pending report, and only for the exact versions just verified.
+  if (site.source === "cloud" && site.state === "pending" && result?.state === "done"
+      && Date.parse(site.checked) < Date.parse(result.finished)
+      && ["Notes", "Settings"].every(kind => site.versions[kind][0]?.time === manual.started)) {
+    return "synced";
+  }
+  return site.state;
+}
+
 function overview(data) {
   const table = node("table", "bh-table");
   table.setAttribute("aria-label", "Latest available backups in local time");
@@ -48,8 +60,9 @@ function overview(data) {
     const row = body.insertRow();
     const name = node("th", "", short[site.source]);
     name.scope = "row";
-    const badge = node("span", "bh-state", states[site.state] || "Unknown");
-    badge.dataset.ok = String(["ready", "synced"].includes(site.state));
+    const state = latestState(site, data.manual);
+    const badge = node("span", "bh-state", states[state] || "Unknown");
+    badge.dataset.ok = String(["ready", "synced"].includes(state));
     name.append(badge);
     row.append(name, when(site.versions.Notes[0]), when(site.versions.Settings[0]));
   }
@@ -214,28 +227,91 @@ function historyDialog(data, request, invoker) {
   choose(kind);
 }
 
+const inProgress = ["waiting", "saving", "syncing"];
+const sources = Object.keys(labels);
+
+function drawRun(panel, run) {
+  panel.hidden = !run;
+  if (!run) return;
+  const rows = run.locations;
+  const finished = sources.filter(source => rows[source].state === "done").length;
+  const failed = sources.some(source => rows[source].state === "failed");
+  const pending = rows.cloud.state === "pending";
+  const active = sources.some(source => inProgress.includes(rows[source].state));
+  const title = node("div", "bh-run-title");
+  title.append(node("strong", "", active ? "Backing up…" : failed ? "Backup incomplete" :
+    pending ? "Waiting for OneDrive" : "Manual backup complete"),
+    node("span", "", finished + " of 3 verified"));
+  const statusNames = { waiting: "Waiting", saving: "Saving…", syncing: "Syncing…",
+    failed: "Failed", pending: "Pending" };
+  panel.replaceChildren(title);
+  for (const source of sources) {
+    const row = rows[source];
+    const item = node("div", "bh-run-row");
+    const done = row.state === "done";
+    const state = node("span", "bh-run-state", done ?
+      (source === "cloud" ? "Synced" : "Saved") : statusNames[row.state]);
+    state.dataset.state = row.state;
+    const ended = node("time", "", done ? full.format(new Date(row.finished)) : "—");
+    if (done) ended.dateTime = row.finished;
+    item.append(node("span", "", short[source]), state, ended);
+    panel.append(item);
+  }
+  if (pending || failed) panel.append(node("p", "", pending ?
+    "Keep OneDrive online. The scheduled job will retry. Refresh to check again." :
+    "Check your drives and OneDrive, then try again. Earlier backups are safe."));
+}
+
 export function backupSection(request) {
   const section = node("section", "my-data-section bh");
   const header = node("div", "bh-header");
   const refresh = button("Refresh");
-  header.append(node("h4", "", "Automatic backups"), refresh);
+  header.append(node("h4", "", "Backups"), refresh);
   const results = node("div", "bh-results");
   const status = node("div", "bh-status");
   status.setAttribute("role", "status");
+  const actions = node("div", "bh-controls");
+  const backup = button("Back Up Now", "bh-now");
   const history = button("View backup history", "bh-history");
-  history.disabled = true;
-  section.append(header, status, results, history);
-  let data;
-  async function load() {
-    refresh.disabled = history.disabled = true;
-    status.textContent = "Checking backup locations…";
+  const progress = node("div", "bh-run");
+  progress.hidden = true;
+  progress.setAttribute("role", "status");
+  actions.append(backup, history);
+  section.append(header, actions, status, progress, results);
+  let data, timer, rendered;
+  function controls(busy) {
+    const disabled = busy || !data;
+    refresh.disabled = busy;
+    backup.disabled = disabled;
+    history.disabled = disabled || !data.locations.some(x => x.versions.Notes.length || x.versions.Settings.length);
+  }
+  function update(run) {
+    const key = JSON.stringify(run);
+    if (key !== rendered) {
+      drawRun(progress, run);
+      rendered = key;
+    }
+    const active = run && sources.some(source => inProgress.includes(run.locations[source].state));
+    controls(!!active);
+    backup.textContent = active ? "Backing up…" : "Back Up Now";
+    if (active) {
+      timer = setTimeout(() => {
+        if (section.isConnected) void load(true);
+      }, 900);
+    }
+  }
+  async function load(polling = false) {
+    clearTimeout(timer);
+    controls(true);
+    if (!polling) status.textContent = "Checking backup locations…";
     try {
       data = await request({ action: "list" });
       const checks = node("details", "bh-reports");
+      checks.open = !!results.querySelector("details")?.open;
       const summary = node("summary", "", "Last checks");
       checks.append(summary, report(data), node("p", "",
-        "New versions are saved when data changes. The table shows when each version was created. OneDrive lists synced copies only."));
-      results.replaceChildren(overview(data), checks);
+        "These are the scheduled check times. Scheduled jobs save changes automatically. Back Up Now creates a new version of both notes and settings. OneDrive lists synced copies only."));
+      results.replaceChildren(node("h5", "", "Latest versions"), overview(data), checks);
       const last = data.lastRestore;
       status.textContent = "";
       if (last?.time && labels[last.source]) {
@@ -244,15 +320,32 @@ export function backupSection(request) {
           last.outcome === "unchanged" ? "That version is already in use." :
           "The last restore failed. Check that other reader windows are closed, then retry.";
       }
-      history.disabled = !data.locations.some(x => x.versions.Notes.length || x.versions.Settings.length);
+      update(data.manual);
     } catch (error) {
+      data = null;
       results.replaceChildren();
+      update(null);
       status.textContent = errorText(error);
-    } finally {
-      refresh.disabled = false;
     }
   }
-  refresh.addEventListener("click", load);
+  backup.addEventListener("click", async () => {
+    if (backup.disabled) return;
+    controls(true);
+    progress.hidden = true;
+    rendered = null;
+    backup.textContent = "Backing up…";
+    status.textContent = "Saving your latest notes and settings…";
+    try {
+      const result = await request({ action: "backup" });
+      status.textContent = "";
+      update(result.manual);
+    } catch (error) {
+      backup.textContent = "Back Up Now";
+      status.textContent = "Backup could not start. " + errorText(error);
+      controls(false);
+    }
+  });
+  refresh.addEventListener("click", () => load());
   history.addEventListener("click", () => historyDialog(data, request, history));
   void load();
   return section;
