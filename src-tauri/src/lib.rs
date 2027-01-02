@@ -1,3 +1,4 @@
+mod backup_history;
 mod commands;
 #[cfg(debug_assertions)]
 mod e2e;
@@ -7,6 +8,7 @@ mod security;
 mod state;
 mod storage;
 
+use backup_history::backup_history;
 use commands::{
     desktop_environment, native_flush_status, open_backup, open_external_url, read_packaged_data,
     read_user_store, save_backup, write_user_store,
@@ -41,6 +43,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            backup_history,
             desktop_environment,
             read_user_store,
             write_user_store,

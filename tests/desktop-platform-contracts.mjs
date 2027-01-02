@@ -357,6 +357,37 @@ for (const profileId of ["stable", "lab"]) {
   await assert.rejects(physical.source.fetch("https://example.com"), (error) => error.code === "native_physical_packs_not_supported");
 }
 
+// Backup history must flush all drafts and receive a ready signal before shutdown.
+for (const failure of ["flush", "invoke", "ready", null]) {
+  const order = [];
+  const body = { inert: false };
+  const runtime = createTauriRuntimeService({
+    windowObject: { document: { body } },
+    userStorage: { async flush() {
+      order.push("flush");
+      if (failure === "flush") throw new Error("Unsaved draft");
+    } },
+    bridge: {
+      async invoke(name) {
+        order.push(name);
+        assert.equal(body.inert, true);
+        return failure === "invoke" ? { error: "Damaged copy" } : { ready: failure !== "ready" };
+      },
+      async destroyCurrentWindow() { order.push("close"); },
+    },
+  });
+  const pending = runtime.backupHistory({ action: "restore" });
+  if (failure) {
+    await assert.rejects(pending);
+    assert.equal(body.inert, false);
+    assert.equal(runtime.closing, false);
+    assert.deepEqual(order, failure === "flush" ? ["flush"] : ["flush", "backup_history"]);
+  } else {
+    await pending;
+    assert.deepEqual(order, ["flush", "backup_history", "close"]);
+  }
+}
+
 let closeListener = null;
 let destroyed = 0;
 let contextPrevented = false;

@@ -52,6 +52,43 @@ export class TauriRuntimeService {
     return true;
   }
 
+  async backupHistory(request) {
+    const restoring = request.action === "restore";
+    if (this.closing) throw new Error("The reader is already closing.");
+    const body = this.windowObject.document?.body;
+    const wasInert = body?.inert;
+    if (restoring) {
+      this.closing = true;
+      if (body) body.inert = true;
+    }
+    try {
+      if (restoring) await this.flushBeforeClose();
+      const result = await this.bridge.invoke("backup_history", { request });
+      if (!result || result.error) throw new Error(result?.error || "Backup service unavailable.");
+      if (restoring) {
+        if (!result.ready) throw new Error("Could not start a safe restart.");
+        await this.bridge.destroyCurrentWindow();
+      }
+      return result;
+    } catch (error) {
+      if (restoring) {
+        this.closing = false;
+        if (body) body.inert = wasInert;
+      }
+      throw error;
+    }
+  }
+
+  flushBeforeClose() {
+    return boundedFlush(async () => {
+      await flushPassageWriteupDrafts();
+      await drainPassageWriteupWorkspaceWrites();
+      if (this.routeWriteFailure) throw this.routeWriteFailure;
+      await this.storage.flush();
+      if (hasUnconfirmedPassageWriteupDrafts()) throw new Error("Draft changed during native close.");
+    });
+  }
+
   async openExternal(url) {
     return this.bridge.invoke("open_external_url", { url });
   }
@@ -95,13 +132,7 @@ export class TauriRuntimeService {
       const wasInert = body?.inert;
       if (body) body.inert = true;
       try {
-        await boundedFlush(async () => {
-          await flushPassageWriteupDrafts();
-          await drainPassageWriteupWorkspaceWrites();
-          if (this.routeWriteFailure) throw this.routeWriteFailure;
-          await this.storage.flush();
-          if (hasUnconfirmedPassageWriteupDrafts()) throw new Error("Draft changed during native close.");
-        });
+        await this.flushBeforeClose();
         await this.bridge.destroyCurrentWindow();
       } catch {
         if (hasUnconfirmedPassageWriteupDrafts()) {

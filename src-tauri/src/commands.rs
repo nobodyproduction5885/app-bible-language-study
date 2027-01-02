@@ -20,6 +20,7 @@ const MAX_PACKAGED_DATA_BYTES: u64 = 16 * 1024 * 1024;
 pub struct DesktopEnvironment {
     application_id: String,
     application_version: String,
+    returning_from_restore: bool,
     profile_id: String,
     persistent_data_path: String,
     logs_path: String,
@@ -255,6 +256,7 @@ fn environment_for(
     Ok(DesktopEnvironment {
         application_id: state.application_id.clone(),
         application_version: state.application_version.clone(),
+        returning_from_restore: std::env::var_os("BIBLEAPP_RESTORE_RETURN").is_some(),
         profile_id: profile.as_str().to_string(),
         persistent_data_path: path_text(&persistent),
         logs_path: path_text(state.paths.logs()),

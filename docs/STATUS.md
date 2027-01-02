@@ -6,6 +6,8 @@ This repository contains the code only. The study corpus and generated indexes a
 
 The [Berean edition guide](BEREAN.md) covers a separate 66-book BSB and KJV comparison reader with translation-specific verse search, Hebrew, Aramaic and Greek word cards, Strong’s dictionaries and a concordance. Its importer and tests read the five downloads outside the source tree.
 
+The stable Windows Berean reader has optional [desktop backup history](DESKTOP-BACKUPS.md) for installations with local backup jobs. My Data can list available versions and restore notes or settings separately. The jobs, machine configuration and personal archives stay outside the repository.
+
 ## Validation boundaries
 
 Start with the [source instructions](../README.md) and the [example or implementation](../app/tools/generate-search-indexes.mjs). Compare the observed result with the expected behavior before relying on it.
@@ -97,7 +99,7 @@ The two directories move separately. An abrupt shutdown or a blocked rollback ca
 ## Test references
 
 - [Desktop staging](../tests/desktop-staging.mjs) uses fictional edition files in temporary Git repositories. It checks file placement, inventory hashes, notices, unsafe paths, failed writes, replacement and rollback. The full `desktop:check` command still needs a staged offline edition. Keep study files out of the public checkout.
-- [Native command permissions](../tests/native-app-command-acl.mjs) compare the eight reviewed commands across the Rust build, handler and permission files. Git ignores only the generated permissions for those commands. Review any new generated file before updating the list.
+- [Native command permissions](../tests/native-app-command-acl.mjs) compare the nine reviewed commands across the Rust build, handler and permission files. Git ignores only the generated permissions for those commands. Review any new generated file before updating the list.
 - [Window access checks](../tests/native-acl-denial-contracts.mjs) and [WebDriver input tests](../tests/desktop-webdriver-input.mjs) use local fixtures. The public suite does not launch the installed desktop application or verify live IPC.
 - [`tests/desktop-uninstall-preservation.test.mjs`](../tests/desktop-uninstall-preservation.test.mjs)
 

@@ -13,10 +13,15 @@ PRIVATE_DIRS = set("""
 .local-workspace .local-data .user-data user-data private-data exports backups captures
 screenshots recordings .desktop-resources .desktop-dist node_modules target dist
 """.split())
+PRIVATE_DIRS.update({"bible language study backups", "before restores", "leveldb"})
+BACKUP_FILES = {
+    "reader_backup.py", "reader_cloud.py", "reader_cloud.json",
+    "backup status.txt", "onedrive status.txt", "restore result.json",
+}
 PRIVATE_FILES = """
 .env .env.* .npmrc .netrc .pypirc id_rsa id_ed25519 *.pem *.key *.p12 *.pfx
 *.ppk *.sqlite* *.db *.db-* *.log *.bak *.dump *.zip *.rar *.7z *.tar *.gz
-*.har *.trace *.session *.user *.local.* *.exe *.msi *.xlsx *.jsonl
+*.ldb *.sst *.har *.trace *.session *.user *.local.* *.exe *.msi *.xlsx *.jsonl
 """.split()
 # Reject copied downloads and generated files even in a renamed external folder.
 EDITION_INPUTS = {
@@ -58,7 +63,7 @@ def check_path(name):
     name = name.replace("\\", "/").casefold()
     *parents, leaf = name.split("/")
     if (name.startswith(OFFLINE) or PRIVATE_DIRS.intersection(parents)
-            or leaf in EDITION_INPUTS or EDITION_DATA.search(name)
+            or leaf in BACKUP_FILES or leaf in EDITION_INPUTS or EDITION_DATA.search(name)
             or any(p.startswith((".edge-cdp-profile", ".berean-build-")) for p in parents)):
         stop("A private or generated directory is tracked.")
     if leaf != ".env.example" and any(fnmatch.fnmatchcase(leaf, p) for p in PRIVATE_FILES):
@@ -100,6 +105,9 @@ def check_tree(commit, seen, reader):
                 continue
             if not isinstance(obj, dict):
                 continue
+            if (obj.get("kind") in ("Notes", "Settings")
+                    and {"source", "version", "time", "outcome"} <= obj.keys()):
+                stop("A desktop restore report was found.")
             if edition_resource(obj):
                 stop("A generated Bible edition resource is tracked.")
             # Tauri StoreEnvelope files can contain notes or nested import backups.

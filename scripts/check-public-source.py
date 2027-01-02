@@ -36,7 +36,8 @@ def check_inventory(path):
 
 
 def main():
-    for doc in ("README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/STATUS.md", "docs/BEREAN.md"):
+    for doc in ("README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/STATUS.md", "docs/BEREAN.md",
+                "docs/DESKTOP-BACKUPS.md"):
         check_links(ROOT / doc)
     for inventory in ("FILE_MANIFEST.json", "PACKAGE_MANIFEST.json"):
         path = ROOT / inventory

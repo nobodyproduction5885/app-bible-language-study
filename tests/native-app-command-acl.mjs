@@ -20,6 +20,7 @@ const source = {
   config: JSON.parse(await read("src-tauri/tauri.conf.json")),
 };
 const expectedCommands = [
+  "backup_history",
   "desktop_environment",
   "read_user_store",
   "write_user_store",
@@ -39,7 +40,7 @@ function assertGeneratedPermissionIgnoreBoundary(gitignore) {
   const scoped = lines.filter((line) => line.startsWith("/src-tauri/permissions/"));
   assert.deepEqual(
     [...scoped].sort(), [...expectedGeneratedPermissionIgnorePaths].sort(),
-    "generated permission ignore boundary must list only the eight reviewed commands",
+    "generated permission ignore boundary must list only the reviewed commands",
   );
 }
 
@@ -59,7 +60,7 @@ async function createIgnoreFixture(t) {
     const ignored = git("check-ignore", "--no-index", "--", ...generated, ...visible);
     assert.deepEqual(
       ignored.trimEnd().split(/\r?\n/).sort(), [...generated].sort(),
-      "Git must ignore only the eight reviewed generated permissions among the probe paths",
+      "Git must ignore only the reviewed generated permissions among the probe paths",
     );
   };
 }
@@ -76,7 +77,7 @@ function commandNames(text, pattern, quoted, label) {
 }
 
 function assertCommands(actual, label) {
-  assert.deepEqual([...actual].sort(), [...expectedCommands].sort(), label + ": must exactly match the eight app commands");
+  assert.deepEqual([...actual].sort(), [...expectedCommands].sort(), label + ": must exactly match the reviewed app commands");
 }
 
 function assertApplicationAcl(input) {
@@ -110,7 +111,7 @@ function assertApplicationAcl(input) {
   assert.equal(input.config.app.windows[0].label, "main");
 }
 
-test("all eight registered Rust commands require exactly the main-window app ACL", () => {
+test("all registered Rust commands require exactly the main-window app ACL", () => {
   assertApplicationAcl(source);
 });
 
@@ -126,7 +127,7 @@ test("an unlisted Rust invoke handler cannot enter without an ACL review", () =>
   assert.throws(() => assertApplicationAcl({ ...source, handler: changed }), /native invoke handler/);
 });
 
-test("a permission file cannot silently grant a ninth native command", () => {
+test("a permission file cannot silently grant an unreviewed native command", () => {
   const changed = source.permission.replace('"open_backup",', '"open_backup", "delete_saved_study",');
   assert.notEqual(changed, source.permission);
   assert.throws(() => assertApplicationAcl({ ...source, permission: changed }), /desktop native permission/);
@@ -169,7 +170,7 @@ test("an extra generated command permission or a wildcard may not be ignored", (
   );
 });
 
-test("Git ignores the eight generated permissions and keeps new and handwritten files visible", async (t) => {
+test("Git ignores the reviewed generated permissions and keeps new and handwritten files visible", async (t) => {
   const checkIgnore = await createIgnoreFixture(t);
   await checkIgnore(source.gitignore);
 });
