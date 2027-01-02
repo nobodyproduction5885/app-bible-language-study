@@ -357,6 +357,38 @@ for (const profileId of ["stable", "lab"]) {
   await assert.rejects(physical.source.fetch("https://example.com"), (error) => error.code === "native_physical_packs_not_supported");
 }
 
+// Manual backups flush first, reject overlapping starts and leave the window open.
+{
+  const order = [];
+  let rejectFlush = true;
+  const body = { inert: false };
+  const service = createTauriRuntimeService({
+    windowObject: { document: { body } },
+    userStorage: { async flush() {
+      order.push("flush");
+      if (rejectFlush) throw new Error("Pending edit");
+    } },
+    bridge: {
+      async invoke(command, args) {
+        assert.deepEqual(args, { request: { action: "backup" } });
+        order.push(command);
+        return { ready: true, manual: { locations: {} } };
+      },
+      async destroyCurrentWindow() { assert.fail("Back Up Now cannot close the reader"); },
+    },
+  });
+  const start = () => service.backupHistory({ action: "backup" });
+  await assert.rejects(start(), /Pending edit/);
+  assert.deepEqual(order, ["flush"]);
+  rejectFlush = false;
+  const pending = start();
+  await assert.rejects(start(), /already starting/);
+  await pending;
+  assert.deepEqual(order, ["flush", "flush", "backup_history"]);
+  assert.equal(body.inert, false);
+  assert.equal(service.closing, false);
+}
+
 // Backup history must flush all drafts and receive a ready signal before shutdown.
 for (const failure of ["flush", "invoke", "ready", null]) {
   const order = [];

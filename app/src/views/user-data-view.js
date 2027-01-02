@@ -531,7 +531,7 @@ export function createUserDataView(ctx, options = {}) {
         && ctx.platform.environment?.applicationId === "com.nobodyworld.bibleappreader.berean") {
       backupTitle.textContent = "Manual backup and restore";
       wrap.prepend(automaticBackups(async request => {
-        if (request.action === "restore" && (importing || readingBackup)) throw new Error("Finish the manual import first.");
+        if (["backup", "restore"].includes(request.action) && (importing || readingBackup)) throw new Error("Finish the manual import first.");
         return ctx.platform.runtime.backupHistory(request);
       }));
     }

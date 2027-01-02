@@ -54,7 +54,10 @@ export class TauriRuntimeService {
 
   async backupHistory(request) {
     const restoring = request.action === "restore";
+    const backup = request.action === "backup";
     if (this.closing) throw new Error("The reader is already closing.");
+    if ((backup || restoring) && this.startingBackup) throw new Error("A backup is already starting.");
+    if (backup) this.startingBackup = true;
     const body = this.windowObject.document?.body;
     const wasInert = body?.inert;
     if (restoring) {
@@ -62,9 +65,11 @@ export class TauriRuntimeService {
       if (body) body.inert = true;
     }
     try {
-      if (restoring) await this.flushBeforeClose();
+      if (restoring || backup) await this.flushBeforeClose();
+      if (backup && this.closing) throw new Error("The reader is closing.");
       const result = await this.bridge.invoke("backup_history", { request });
       if (!result || result.error) throw new Error(result?.error || "Backup service unavailable.");
+      if (backup && (!result.ready || !result.manual)) throw new Error("Could not start the backup.");
       if (restoring) {
         if (!result.ready) throw new Error("Could not start a safe restart.");
         await this.bridge.destroyCurrentWindow();
@@ -76,6 +81,8 @@ export class TauriRuntimeService {
         if (body) body.inert = wasInert;
       }
       throw error;
+    } finally {
+      if (backup) this.startingBackup = false;
     }
   }
 

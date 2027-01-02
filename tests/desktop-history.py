@@ -8,7 +8,7 @@ import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 here = Path(__file__).resolve()
 
@@ -67,6 +67,133 @@ class History(unittest.TestCase):
             schema_version=1, updated_unix_ms=1, value=dict(version=3, passage_writeups={
                 "test": {"body": value}}))), encoding="utf8")
         self.log.write_bytes(value.encode())
+
+    def manual_fixture(self):
+        second = self.primary.parent / "second"
+        cloud = self.primary.parent / "cloud"
+        second.mkdir()
+        for kind in h.KINDS:
+            (cloud / kind).mkdir(parents=True)
+        roots = {"primary": self.primary, "secondary": second, "cloud": cloud}
+
+        def resolve(source):
+            job.safe_dir(roots[source])
+            return roots[source], None
+
+        def send_one(source, target, kind, root_id, previous):
+            self.assertIsNone(previous)
+            with target.open("xb") as handle:
+                handle.write(source.read_bytes())
+            return True
+
+        self.start(patch.object(h, "destination", side_effect=resolve))
+        self.start(patch.object(h, "reply"))
+        self.start(patch.object(h, "CLOUD_WAIT", 0))
+        if not hasattr(Path, "is_junction"):
+            self.start(patch.object(Path, "is_junction", return_value=False, create=True))
+        fake = Mock(send_one=send_one, confirmed=lambda path, root_id: path.is_file())
+        self.start(patch.dict(sys.modules, reader_cloud=fake))
+        return roots, fake
+
+    def manual_run(self):
+        with patch.object(sys, "argv", ["test", '{"action":"backup"}']):
+            h.run()
+        return h.overview()["manual"]
+
+    def test_manual_backup_creates_verified_pair_at_every_location(self):
+        roots, _ = self.manual_fixture()
+        with patch.object(job, "publish", wraps=job.publish) as publish:
+            first = self.manual_run()
+        self.assertEqual(set(first), {"started", "locations"})
+        for row in first["locations"].values():
+            self.assertEqual(row["state"], "done")
+            self.assertGreaterEqual(row["finished"], first["started"])
+        transitions = [json.loads(call.args[1])["locations"] for call in publish.call_args_list
+                       if call.args[0].name == h.MANUAL]
+        self.assertTrue(any(step["primary"]["state"] == "done" and
+                            step["secondary"]["state"] == "waiting" for step in transitions))
+        self.assertTrue(any(step["secondary"]["state"] == "done" and
+                            step["cloud"]["state"] == "syncing" for step in transitions))
+        self.assertNotIn("targets", first)
+        time.sleep(.01)
+        second = self.manual_run()
+        self.assertNotEqual(first["started"], second["started"])
+        for kind in h.KINDS:
+            latest = sorted((self.primary / kind).glob("*.zip"))[-1]
+            self.assertEqual(len(list((self.primary / kind).glob("*.zip"))), 3)
+            for source, root in roots.items():
+                path = root / kind / latest.name
+                self.assertEqual(path.read_bytes(), latest.read_bytes())
+                files, _ = h.inspect({"kind": kind, "source": source, "name": latest.name})
+                self.assertEqual(files, h.current_files(kind))
+
+    def test_manual_backup_secondary_offline(self):
+        roots, _ = self.manual_fixture()
+        roots["secondary"].rmdir()
+        result = self.manual_run()["locations"]
+        self.assertEqual([result[k]["state"] for k in h.SOURCES], ["done", "failed", "done"])
+        self.assertIsNone(result["secondary"]["finished"])
+
+    def test_manual_backup_uses_second_drive_when_primary_write_fails(self):
+        roots, _ = self.manual_fixture()
+        write = h.save_drive
+
+        def fail_primary(source, copies):
+            if source == "primary":
+                raise OSError("Unavailable")
+            return write(source, copies)
+
+        with patch.object(h, "save_drive", side_effect=fail_primary):
+            result = self.manual_run()["locations"]
+        self.assertEqual([result[k]["state"] for k in h.SOURCES], ["failed", "done", "done"])
+        for kind in h.KINDS:
+            backup, = (roots["secondary"] / kind).glob("*.zip")
+            self.assertEqual((roots["cloud"] / kind / backup.name).read_bytes(), backup.read_bytes())
+
+    def test_interrupted_run_keeps_completed_locations_and_allows_retry(self):
+        self.manual_fixture()
+        with patch.object(h, "sync_cloud", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.manual_run()
+        result = h.manual_status()["locations"]
+        self.assertEqual([result[k]["state"] for k in h.SOURCES], ["done", "done", "failed"])
+        self.assertIsNone(result["cloud"]["finished"])
+        retried = self.manual_run()["locations"]
+        self.assertTrue(all(row["state"] == "done" for row in retried.values()))
+
+    def test_manual_backup_pending_then_confirmed(self):
+        roots, cloud = self.manual_fixture()
+        cloud.confirmed = lambda path, root_id: False
+        cloud.send_one = lambda *args: None
+        result = self.manual_run()["locations"]
+        self.assertEqual(result["cloud"], {"state": "pending", "finished": None})
+        cloud.confirmed = lambda path, root_id: True
+        for kind in h.KINDS:
+            latest = sorted((self.primary / kind).glob("*.zip"))[-1]
+            (roots["cloud"] / kind / latest.name).write_bytes(latest.read_bytes())
+            status = h.manual_status()["locations"]["cloud"]
+            self.assertEqual(status["state"], "done" if kind == "Settings" else "pending")
+        self.assertIsNotNone(status["finished"])
+
+    def test_manual_backup_rejects_bad_cloud_copy(self):
+        roots, cloud = self.manual_fixture()
+
+        def invalid(source, dest, *args):
+            dest.write_bytes(b"damaged")
+            return True
+        cloud.send_one = invalid
+        result = self.manual_run()["locations"]
+        self.assertEqual([result[k]["state"] for k in h.SOURCES], ["done", "done", "failed"])
+        self.assertEqual(self.log.read_bytes(), b"current")
+
+    def test_manual_backup_refuses_concurrent_runs_and_incomplete_sources(self):
+        roots, _ = self.manual_fixture()
+        with h.exclusive_operation(), self.assertRaises(h.Problem):
+            self.manual_run()
+        with patch.object(h, "current_files", side_effect=OSError("unavailable")):
+            result = self.manual_run()
+        self.assertTrue(all(row["state"] == "failed" for row in result["locations"].values()))
+        self.assertEqual(len(list(roots["primary"].rglob("*.zip"))), 2)
+        self.assertEqual(len(list(roots["cloud"].rglob("*.zip"))), 0)
 
     def test_independent_history_and_undo(self):
         (self.primary / job.STATUS).write_text("Check\n2020-01-01T00:00:00+00:00\nOK\n")
