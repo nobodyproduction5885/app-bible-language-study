@@ -2051,6 +2051,7 @@ async function init() {
       replace: !window.location.hash,
       writeUrl: true,
     });
+    if (!browser && platform.environment.returningFromRestore) detailViews.showMyData();
   } catch (error) {
     console.error(error);
     if (browser && !edition) return showEditionWelcome(error);

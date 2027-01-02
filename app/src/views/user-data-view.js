@@ -4,6 +4,7 @@ import {
   setPackageStore,
 } from "../stores.js";
 import { setDetail } from "../dom.js";
+import { backupSection as automaticBackups } from "./backup-history.js";
 import { resolveCapabilities } from "../capabilities.js";
 import { DETAIL_VIEW_IDS, uiActionContract } from "../ui-contracts.js";
 import { setCapabilityDisabled } from "../package-state.js";
@@ -526,6 +527,14 @@ export function createUserDataView(ctx, options = {}) {
     importActions.append(merge, replace);
     advancedBackup.append(advancedBackupTitle, fileLabel, recoveryLabel, preview, importActions, exportDetails, pasteDetails);
     backupSection.append(backupTitle, backupIntro, download, advancedBackup, confirmation.panel, status);
+    if (ctx.platform?.kind === "tauri-windows" && profile?.id === "stable"
+        && ctx.platform.environment?.applicationId === "com.nobodyworld.bibleappreader.berean") {
+      backupTitle.textContent = "Manual backup and restore";
+      wrap.prepend(automaticBackups(async request => {
+        if (request.action === "restore" && (importing || readingBackup)) throw new Error("Finish the manual import first.");
+        return ctx.platform.runtime.backupHistory(request);
+      }));
+    }
     wrap.append(backupSection);
 
     const diagnostics = document.createElement("details");

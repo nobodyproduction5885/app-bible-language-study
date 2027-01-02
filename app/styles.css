@@ -2491,6 +2491,120 @@ button.target-tag-badge:focus-visible {
   color: #8f3030;
 }
 
+.bh-header, .bh-checks > div, .bh-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bh-header h4, .bh-dialog :is(h3, p) { margin: 0; }
+.bh-status:empty, .bh-fields[hidden], .bh-warning[hidden] { display: none; }
+.bh-results, .bh-fields, .bh-field, .bh-preview, .bh-checks {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.bh-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-alt);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.bh-table :is(th, td) { padding: 8px 6px; text-align: left; }
+.bh-table thead th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--muted);
+}
+
+.bh-table tbody :is(th, td) { border-top: 1px solid var(--line); }
+.bh-table time span, .bh-state {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.bh-state::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  vertical-align: 2px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.bh-state[data-ok="true"] { color: var(--accent); }
+.bh-state[data-ok="true"]::before { background: currentColor; }
+.bh-reports, .bh-status, .bh-muted {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.bh-reports summary { color: var(--accent); font-weight: 700; cursor: pointer; }
+.bh-checks { margin-top: 8px; font-size: 12px; }
+.bh-reports p { margin: 8px 0 0; }
+.bh-history.mini-button, .bh-dialog .mini-button { height: auto; min-height: 36px; font-size: 14px; }
+.bh-dialog {
+  margin: auto;
+  width: min(460px, 94vw);
+  max-height: 92vh;
+  padding: clamp(14px, 4vw, 24px);
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  border-radius: 14px;
+  line-height: 1.45;
+  overflow: auto;
+  font-size: 15px;
+}
+
+.bh-dialog[open] { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.bh-dialog::backdrop { background: rgb(0 0 0 / 58%); }
+.bh-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bh-dialog :is([aria-pressed="true"], .primary-action:not(:disabled)) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--panel);
+}
+
+.bh-field { font-size: 13px; font-weight: 700; gap: 4px; }
+.bh-field select { width: 100%; min-width: 0; font-size: 14px; font-weight: 400; }
+.bh-fields { gap: 14px; }
+.bh-preview {
+  background: var(--panel-alt);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 14px;
+  gap: 4px;
+}
+
+.bh-preview strong { color: var(--accent); }
+.bh-warning { border-left: 3px solid var(--warning); padding-left: 12px; }
+.bh-actions { justify-content: flex-end; gap: 10px; }
+.bh-actions .mini-button { padding: 8px 14px; }
+.bh-dialog .primary-action.danger-button:not(:disabled) {
+  background: #a73737;
+  border-color: #a73737;
+  color: white;
+}
+
 .user-data-panel {
   display: grid;
   gap: 16px;

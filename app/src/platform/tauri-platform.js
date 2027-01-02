@@ -64,6 +64,7 @@ export async function createTauriPlatform(options = {}) {
   const environment = Object.freeze({
     platformKind: "tauri-windows",
     applicationId: nativeEnvironment.applicationId,
+    returningFromRestore: nativeEnvironment.returningFromRestore === true,
     applicationVersion: nativeEnvironment.applicationVersion,
     profileId: nativeEnvironment.profileId,
     baseUrl: baseUrl.href,

@@ -1,7 +1,8 @@
 [[permission]]
 identifier = "desktop-vertical-slice"
-description = "Allows only the native environment, profile-scoped user stores, flush status, JSON backup dialogs, and approved external URL command used by the desktop vertical slice."
+description = "Allows only the native environment, profile-scoped user stores, flush status, JSON backup dialogs, verified backup history and restore, and approved external URL command used by the desktop vertical slice."
 commands.allow = [
+  "backup_history",
   "desktop_environment",
   "read_user_store",
   "write_user_store",
