@@ -127,7 +127,9 @@ export function createStudyWordCountDisclosure(ctx, { verse = null } = {}) {
         manifest: origin.manifest, inventory, provenance,
         translationId: origin.translationId, bookId: origin.bookId,
       });
-      const results = await Promise.all(sources.map(async (source) => {
+      const berean = origin.manifest?.interlinear_format === "berean-v1";
+      const included = berean ? sources.filter(source => source.id === origin.translationId) : sources;
+      const results = await Promise.all(included.map(async (source) => {
         let book = source.id === origin.translationId ? origin.verseBook : null;
         if (source.id !== origin.translationId && source.status === "available") {
           book = await fetchVerseBook(source.id, origin.bookId).catch(() => null);
@@ -150,11 +152,12 @@ export function createStudyWordCountDisclosure(ctx, { verse = null } = {}) {
         "word-statistics-intro"));
       content.append(createStatsTable(results, origin.verse !== null));
       content.append(createWordFrequencyExplorer(ctx, { results, origin, stillCurrent }));
-      const corpus = createStudyCorpusFrequencyDisclosure(ctx, {
+      const corpus = !berean && createStudyCorpusFrequencyDisclosure(ctx, {
         results, origin, stillCurrent, inventory,
       });
       if (corpus) content.append(corpus);
       content.append(textElement("p",
+        berean ? "The totals count English words in the "+origin.translationId.toUpperCase()+" text. A verse with no main text can leave a total unavailable." :
         "Each number is computed from that edition's stored source text; source-language verse keys " +
         "are not independently mapped to the selected English translation. The SHA is the " +
         "declared package inventory revision, not a fresh runtime-byte verification. " +

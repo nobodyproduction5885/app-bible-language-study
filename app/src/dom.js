@@ -386,7 +386,12 @@ function resetDetailContent(title, message) {
   els.detailTitle.textContent = title;
   setDisplayedDetailView("");
   setDetailContext(null);
-  els.detail.textContent = message;
+  const berean = document.documentElement.dataset.edition === "berean";
+  els.detail.textContent = document.documentElement.dataset.dictionary === "strongs" && message === defaultDetailText
+    ? "Select a word to see its definition and other uses. Select the verse number for the original-language cards."
+    : berean && message === defaultDetailText
+    ? "Select a verse number to see its word cards. Choose Search to find a passage across all 66 books."
+    : message;
   applyDetailScrollPolicy(DETAIL_SCROLL_POLICIES.reset, 0, detailIntent);
   updateDetailHistoryButtons();
 }

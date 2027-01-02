@@ -103,7 +103,7 @@ function nextWriteupTime(saved) {
 export function createPassageWriteupsView(ctx) {
   let activeWrap = null;
   const editors = new Map();
-  return function showPassageWriteups({ selectedId = null, history = "push", feedback = "", invoker = null } = {}) {
+  return function showPassageWriteups({ selectedId = null, history = "push", feedback = "", invoker = null, wordCitation = null } = {}) {
     // Reopening the same tool must not replace its unfinished editor or filters.
     if (history === "push" && selectedId === null && activeWrap?.isConnected) {
       setDetail("Write-ups", activeWrap, { viewId: DETAIL_VIEW_IDS.writeups,
@@ -1392,6 +1392,24 @@ export function createPassageWriteupsView(ctx) {
             announce("The full passage is unavailable in that edition. Nothing was added.", true);
             return;
           }
+          if (origin === "word") {
+            const { word, start, end, code, translationId, ref, chapter, verse } = wordCitation;
+            const passage = verified.verses?.[0];
+            if (passage?.chapter !== chapter || passage.verse !== verse ||
+                passage.text?.slice(start, end) !== word) {
+              announce("The selected wording could not be verified. No citation was added.", true);
+              return;
+            }
+            const prefix = "“" + word + "” · " + translationId.toUpperCase() + " " + ref + " · " + code + "\n\n";
+            if (prefix.length + body.value.length > body.maxLength) {
+              announce("There is no space for this citation.", true);
+              return;
+            }
+            const caret = body.selectionStart;
+            body.value = prefix + body.value;
+            body.setSelectionRange(caret + prefix.length, caret + prefix.length);
+            rememberCaret();
+          }
           references = [...references, { target, source_pack_id: null, source_revision: null }];
           changed();
           renderReferences();
@@ -1405,7 +1423,8 @@ export function createPassageWriteupsView(ctx) {
             chooser.open = false;
             restoreCaret();
           } else if (origin !== "initial" && origin !== "row" && origin !== "crossref-source") restoreCaret();
-          announce(origin === "initial"
+          announce(origin === "word" ? "Word and verse verified in " + wordCitation.translationId.toUpperCase() + "."
+            : origin === "initial"
             ? "The selected Reader verse was attached to the new write-up. Add more passages or remove it."
             : "Verified passage added. Scripture text is not included in the saved note.");
         }
@@ -1505,7 +1524,14 @@ export function createPassageWriteupsView(ctx) {
           "Select Reader verses for this draft: click or tap a verse to check it; select it again to remove it. Use the verse checkboxes with the keyboard. Attached ranges stay intact."));
         // A committed, currently loaded Reader verse is the only safe default.
         // Reuse the existing source-verification path; never infer verse 1.
-        if (!saved && isNew) {
+        if (!saved && isNew && wordCitation) {
+          // A companion-column citation is independent of the primary Reader
+          // edition. Verify the captured passage and offsets before inserting.
+          const { translationId, bookId, chapter, verse } = wordCitation;
+          const target = createVerseTarget({ translation_id: translationId, book_id: bookId,
+            chapter, verse_start: verse, verse_end: verse });
+          attachInitiallySelectedVerse = () => void addVerifiedTarget(target, "word");
+        } else if (!saved && isNew) {
           const selected = currentPassageTarget(ctx.state);
           if (selected) {
             attachInitiallySelectedVerse = () => {

@@ -11,6 +11,7 @@ const STUDY_DATA_VERSION = "clean-app-v1-strongs-restore1";
 let physicalResolver = null;
 let physicalResolverEpoch = 0;
 let dataAdapter = null;
+let optionalDatasets = {};
 
 // Translations that ship a Strong's overlay (word-to-word tagging) like BSB.
 const STRONGS_OVERLAY_TRANSLATIONS = new Set(["bsb", "kjv", "ylt"]);
@@ -31,6 +32,7 @@ export function configureDataAdapter(adapter) {
     throw new Error("A data adapter with fetchResponse(path) is required.");
   }
   dataAdapter = adapter;
+  optionalDatasets = {};
   physicalResolverEpoch += 1;
   pendingCache.clear();
   sourceByPath.clear();
@@ -89,8 +91,10 @@ export function physicalDataSource(path) {
   return sourceByPath.get(path) || null;
 }
 
-export function loadManifest() {
-  return fetchJson(`${DATA_ROOT}/manifest.json`);
+export async function loadManifest() {
+  const manifest = await fetchJson(`${DATA_ROOT}/manifest.json`);
+  optionalDatasets = {...manifest?.optional_datasets, kjv_dictionary_cards:manifest?.comparison?.includes("kjv")};
+  return manifest;
 }
 
 async function datasetAvailable(key) {
@@ -154,7 +158,26 @@ export function loadBookOutline(bookId) {
   return loadOptionalBookDataset("outlines", `${DATA_ROOT}/outlines/books/${bookId}.json`);
 }
 
-export function loadBookInterlinear(bookId) {
+export async function loadBookInterlinear(bookId, translationId) {
+  if (translationId==="kjv" && optionalDatasets.kjv_dictionary_cards) {
+    // The KJV provides English ranges and Strong's tags. Display the associated
+    // dictionary lemmas in English order without borrowing Berean morphology.
+    const [book,forms]=await Promise.all([
+      fetchVerseBook("kjv",bookId),fetchJson(DATA_ROOT+"/kjv/dictionary-forms.json"),
+    ]);
+    const chapters={};
+    for (const [ch,verses] of Object.entries(book.word_links)) {
+      chapters[ch]={};
+      for (const [v,links] of Object.entries(verses)) {
+        chapters[ch][v]=links.map(([start,end,code,index])=>{
+          const [lemma,roman,language]=forms[code];
+          return [index,lemma,roman,"",code,Number(code.slice(1)),
+            book.chapters[ch][v].slice(start,end),"",language,"Dictionary form"];
+        });
+      }
+    }
+    return {availability:"available",data:{book:book.book,format:"berean-v1",word_source:"kjv",chapters}};
+  }
   return loadOptionalBookDataset("interlinear", `${DATA_ROOT}/interlinear/books/${bookId}.json`);
 }
 
@@ -249,6 +272,7 @@ export async function resolveCrossReferencePassage(translationId, reference) {
 }
 
 export async function fetchWordMapBook(translationId, bookId) {
+  if (optionalDatasets.word_map === false) return null;
   return tryFetchJson(versionedStudyPath(`${DATA_ROOT}/analysis/word-map/${translationId}/${bookId}.json`));
 }
 
@@ -296,6 +320,7 @@ export async function resolvePassageText(translationId, reference) {
 }
 
 export async function loadLanguageMetadata(language) {
+  if (optionalDatasets.language_metadata === false) return null;
   if (language !== "hebrew" && language !== "greek") return null;
   if (languageMetadataCache.has(language)) return languageMetadataCache.get(language);
   const promise = Promise.all([
@@ -311,13 +336,38 @@ function lexiconChunkId(strongNumber) {
 }
 
 export async function fetchLexiconEntry(strongCode) {
+  if (optionalDatasets.lexicon === false) return null;
   const match = String(strongCode || "").match(/^([HG])(\d+)/i);
   if (!match) return null;
   const prefix = match[1].toUpperCase();
   const number = Number(match[2]);
+  const entries = await lexiconEntries(prefix, number);
+  return entries?.[prefix + number] || null;
+}
+
+async function lexiconEntries(prefix, number) {
   const language = prefix === "H" ? "hebrew" : "greek";
-  const chunk = await tryFetchJson(versionedStudyPath(`${DATA_ROOT}/lexicon/${language}/${lexiconChunkId(number)}.json`));
-  return chunk?.entries?.[`${prefix}${number}`] || null;
+  const path = DATA_ROOT + "/lexicon/" + language + "/" + lexiconChunkId(number) + ".json";
+  return (await tryFetchJson(versionedStudyPath(path)))?.entries;
+}
+
+// Skip gaps in the dictionary numbering without retrying a missing data file.
+export async function adjacentLexiconEntry(code, direction) {
+  if (optionalDatasets.lexicon === false || !/^[HG][1-9]\d{0,3}$/.test(code) || ![1, -1].includes(direction)) return null;
+  const prefix = code[0];
+  const last = prefix === "G" ? 5624 : 8674;
+  let number = Number(code.slice(1)) + direction;
+  while (number > 0 && number <= last) {
+    const chunk = lexiconChunkId(number);
+    const entries = await lexiconEntries(prefix, number);
+    if (!entries) return null;
+    do {
+      const entry = entries[prefix + number];
+      if (entry) return entry;
+      number += direction;
+    } while (number > 0 && number <= last && lexiconChunkId(number) === chunk);
+  }
+  return null;
 }
 
 // Each request reuses the existing versioned lexicon cache and physical resolver.

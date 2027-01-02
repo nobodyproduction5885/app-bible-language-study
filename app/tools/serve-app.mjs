@@ -72,7 +72,7 @@ function isNotModified(request, etag, modifiedAt) {
   return Math.floor(modifiedAt.getTime() / 1000) <= Math.floor(since / 1000);
 }
 
-export function createStaticAppServer({ root = DEFAULT_ROOT, mode = "development" } = {}) {
+export function createStaticAppServer({ root = DEFAULT_ROOT, mode = "development", editionFiles = null } = {}) {
   const resolvedRoot = resolve(root);
   const serveMode = resolvedMode(mode);
   const cacheControl = serveMode === "publish" ? "no-cache" : "no-store";
@@ -85,6 +85,23 @@ export function createStaticAppServer({ root = DEFAULT_ROOT, mode = "development
       }
 
       const filePath = requestFilePath(resolvedRoot, request.url);
+      if (editionFiles && filePath?.startsWith(resolve(resolvedRoot, "data") + sep)) {
+        // Serve the already verified bytes, never reopen a request-derived path.
+        const key = new URL(request.url, "http://127.0.0.1").pathname;
+        const bytes = key.startsWith("/data/") && key.endsWith(".json") && editionFiles.get(key);
+        if (!bytes) {
+          response.writeHead(404).end();
+          return;
+        }
+        response.writeHead(200, {
+          "Content-Type": CONTENT_TYPES[".json"],
+          "Content-Length": bytes.length,
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        });
+        response.end(request.method === "HEAD" ? undefined : bytes);
+        return;
+      }
       if (!filePath) {
         response.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
         response.end("Forbidden");
@@ -125,8 +142,9 @@ export function createStaticAppServer({ root = DEFAULT_ROOT, mode = "development
   return server;
 }
 
-export async function startStaticAppServer({ host = DEFAULT_HOST, port = DEFAULT_PORT, root = DEFAULT_ROOT, mode = "development" } = {}) {
-  const server = createStaticAppServer({ root, mode });
+export async function startStaticAppServer({ host = DEFAULT_HOST, port = DEFAULT_PORT, root = DEFAULT_ROOT, mode = "development", editionFiles = null } = {}) {
+  if (editionFiles && host !== DEFAULT_HOST) throw new Error("Edition files require the loopback host.");
+  const server = createStaticAppServer({ root, mode, editionFiles });
   await new Promise((resolveListen, reject) => {
     server.once("error", reject);
     server.listen(resolvedPort(port), host, resolveListen);

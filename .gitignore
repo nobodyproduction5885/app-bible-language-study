@@ -47,6 +47,23 @@ user-data/
 *.sqlite-shm
 
 /app/data/
+
+# Paired reader downloads and generated edition files stay outside the checkout.
+bsb.txt
+bsb_tables.tsv
+strongs-greek-dictionary.js
+strongs-hebrew-dictionary.js
+eng-kjv2006_usfx.xml
+desktop-inventory.json
+dictionary-forms.json
+.berean-build-*/
+**/data/verses/
+**/data/kjv/
+**/data/lexicon/
+**/data/interlinear/
+**/data/search/
+**/data/*manifest.json
+**/data/text-editions.json
 /.desktop-resources/
 /.desktop-dist/
 *.exe

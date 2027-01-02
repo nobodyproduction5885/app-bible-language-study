@@ -10,6 +10,7 @@ import {
   loadBookInterlinear,
   loadBookOutline,
   loadReaderCoreBookData,
+  fetchVerseBook,
   translationCanLoadBook,
   configurePhysicalPackResolver,
   configureDataAdapter,
@@ -17,6 +18,8 @@ import {
 } from "./src/data-service.js";
 import { createPhysicalPackManager } from "./src/physical-pack-manager.js";
 import { PHYSICAL_PACK_SNAPSHOT_EVENT } from "./src/physical-pack-contract.js";
+import { createWordStudy } from "./src/views/paired-word-study.js";
+import { createConcordance } from "./src/views/strongs-concordance.js";
 import { loadReaderEdition } from "./src/reader-startup.js";
 import { previewContext } from "./src/preview-navigation.js";
 import { createUserDataView } from "./src/views/user-data-view.js";
@@ -75,7 +78,7 @@ import {
   renderPlatformStartupFailure,
   resolveApplicationPlatform,
 } from "./src/platform/application-platform.js";
-import { featureEnabled } from "./src/feature-profiles.js";
+import { featureEnabled, resolveFeatureProfile } from "./src/feature-profiles.js";
 import { applyFeatureProfileToDocument } from "./src/feature-ui.js";
 import { homeExploreRoute } from "./src/home-model.js";
 import { createHomeView, refreshHomeSnapshot } from "./src/views/home-view.js";
@@ -168,7 +171,7 @@ const READER_DATASETS = {
     panelTitle: "Language Study",
     stateKey: "interlinear",
     viewId: DETAIL_VIEW_IDS.languageStudy,
-    load: loadBookInterlinear,
+    load: bookId => loadBookInterlinear(bookId,state.translationId),
   },
 };
 
@@ -932,6 +935,25 @@ function syncReaderPickers() {
   renderChapterPicker();
 }
 
+function setupComparison() {
+  const key="berean.comparison.enabled";
+  state.compare=true;
+  try { state.compare=localStorage.getItem(key)!=="false"; } catch {}
+  const button=document.createElement("button");
+  button.type="button";
+  button.id="compareVersions";
+  button.className="compare-toggle";
+  button.title="Show the Berean Standard Bible and King James Version together";
+  button.setAttribute("aria-label","Compare BSB and KJV");
+  button.addEventListener("click",()=>{
+    state.compare=!state.compare;
+    try { localStorage.setItem(key,String(state.compare)); } catch {}
+    renderer.renderChapter();
+  });
+  document.querySelector(".chapter-heading-title").append(button);
+  els.translation.title="Choose the first translation for reading, notes and search";
+}
+
 function fillTranslationOptions() {
   els.translation.replaceChildren();
   state.manifest.translations.forEach((translation) => {
@@ -1184,11 +1206,16 @@ function showHomePage(options = {}) {
 async function loadBookData(navigationGeneration, route) {
   setStatus("Loading book data...");
   const requestedChapter = route.chapter;
-  const bookData = await loadReaderCoreBookData(route.translationId, route.bookId);
+  const counterpart=state.manifest.comparison?.find(id=>id!==route.translationId);
+  const [bookData,companion]=await Promise.all([
+    loadReaderCoreBookData(route.translationId, route.bookId),
+    counterpart ? fetchVerseBook(counterpart,route.bookId) : null,
+  ]);
 
   if (navigationGeneration !== state.navigationGeneration) return false;
 
-  Object.assign(state, bookData, { commentary: null });
+  Object.assign(state, bookData, { commentary: null, companion });
+  if(state.manifest.comparison) document.documentElement.dataset.primary=state.translationId;
 
   if (!state.verseBook.chapters?.[state.chapter]) {
     state.chapter = sortedNumericKeys(state.verseBook.chapters)[0] || "1";
@@ -1408,6 +1435,7 @@ function bindEvents() {
   });
 
   function disengageDetailFollow() {
+    ctx.wordStudy?.release();
     setDetailHoverLocked(false);
     detailViews.clearStrongPin();
     clearReaderHighlight();
@@ -1415,7 +1443,8 @@ function bindEvents() {
 
   function maybeDisengageLockedDetail(event) {
     if (event.target.closest?.("#readerSettingsPanel, #readerContextHelp")) return;
-    if (event.target.closest?.(".theory-proof")) return;
+    if (event.target.closest?.(".theory-proof, .sc-dialog")) return;
+    if (ctx.wordStudy && event.target.closest?.(".detail-pane")) return;
     if (event.target.closest?.("#detailToolSurface")) return;
     if (event.target.closest?.(".verse-body") && !window.getSelection()?.isCollapsed) return;
     if (
@@ -1954,6 +1983,26 @@ async function init() {
     edition = await loadReaderEdition(platform);
     if (!edition) return showEditionWelcome();
     Object.assign(state, edition);
+    if (edition.manifest.interlinear_format === "berean-v1") {
+      document.documentElement.dataset.edition = "berean";
+      if (edition.manifest.dictionary_format === "strongs-berean-v1") {
+        ctx.wordStudy = createWordStudy(ctx);
+        ctx.concordance = createConcordance(ctx);
+        if (edition.manifest.comparison) setupComparison();
+        document.documentElement.dataset.dictionary = "strongs";
+      }
+      state.featureProfile = resolveFeatureProfile(platform.profile.id, {
+        disabledFeatureIds: [...platform.profile.disabledFeatureIds, "parallel-translations", "outlines",
+          "commentary", "cross-references", "study-sets", "character-profiles"],
+      });
+      applyFeatureProfileToDocument(document, state.featureProfile);
+      document.title = edition.manifest.comparison ? "Bible Language Study · BSB and KJV" : "Bible Language Study · Berean Standard Bible";
+      if (els.detail) els.detail.textContent = edition.manifest.comparison
+        ? "Hover or focus a linked word for a preview. Select it to lock the word, compare its wording and explore other uses. Clear or press Escape to resume following."
+        : ctx.concordance
+        ? "Select a word for its Strong’s definition and every verse where it occurs. Select a verse number for all the Hebrew, Aramaic or Greek words."
+        : "Select a verse number to see word cards in Hebrew, Aramaic or Greek. Choose Search to find a passage across all 66 books.";
+    }
     if (browser) await initializeWorkspace();
     try {
       let verificationDelayMs = Number(globalThis.__BIBLEAPP_TEST_PHYSICAL_PACK_VERIFICATION_DELAY_MS__ || 0);
