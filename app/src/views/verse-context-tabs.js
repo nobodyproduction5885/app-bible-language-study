@@ -51,7 +51,7 @@ function hasInterlinear(ctx, verse) {
       rawStrongByVerse: ctx.state.strongs?.chapters?.[ctx.state.chapter],
       chapterVerses: ctx.state.verseBook?.chapters?.[ctx.state.chapter],
       targetVerse: verse,
-      reference: { bookId: ctx.state.bookId, chapter: ctx.state.chapter },
+      reference: { bookId: ctx.state.bookId, chapter: ctx.state.chapter, format: ctx.state.interlinear?.format },
     }).length,
   );
 }

@@ -18,6 +18,12 @@ PRIVATE_FILES = """
 *.ppk *.sqlite* *.db *.db-* *.log *.bak *.dump *.zip *.rar *.7z *.tar *.gz
 *.har *.trace *.session *.user *.local.* *.exe *.msi *.xlsx *.jsonl
 """.split()
+# Reject copied downloads and generated files even in a renamed external folder.
+EDITION_INPUTS = {
+    "bsb.txt", "bsb_tables.tsv", "strongs-greek-dictionary.js", "strongs-hebrew-dictionary.js",
+    "eng-kjv2006_usfx.xml", "desktop-inventory.json", "dictionary-forms.json",
+}
+EDITION_DATA = re.compile(r"(?:^|/)data/(?:(?:verses|kjv|lexicon|interlinear|search)/|[^/]*manifest\.json$|text-editions\.json$)")
 OFFLINE = ("app/data/", "docs/source-review/", "docs/study-sets/", "src-tauri/gen/")
 HASH = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 
@@ -31,11 +37,29 @@ def git(*args):
     return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL)
 
 
+def edition_resource(obj):
+    if ({"translation", "chapters", "word_links"} <= obj.keys()
+            or obj.get("format") == "berean-v1"
+            or obj.get("dictionary_format") == "strongs-berean-v1"
+            or obj.get("contract") == "berean-verse-terms-v1"
+            or {"book_id", "translation_id", "terms"} <= obj.keys()):
+        return True
+    # Identify renamed dictionary chunks and the KJV dictionary-form lookup.
+    entries = obj.get("entries")
+    if isinstance(entries, dict) and any(
+            isinstance(entry, dict) and {"strong_code", "uses", "kjv_uses"} <= entry.keys()
+            for entry in entries.values()):
+        return True
+    return any(re.fullmatch(r"[HG][1-9][0-9]*", key) and isinstance(form, list)
+               and len(form) == 3 and form[2] in ("hebrew", "greek") for key, form in obj.items())
+
+
 def check_path(name):
     name = name.replace("\\", "/").casefold()
     *parents, leaf = name.split("/")
     if (name.startswith(OFFLINE) or PRIVATE_DIRS.intersection(parents)
-            or any(p.startswith(".edge-cdp-profile") for p in parents)):
+            or leaf in EDITION_INPUTS or EDITION_DATA.search(name)
+            or any(p.startswith((".edge-cdp-profile", ".berean-build-")) for p in parents)):
         stop("A private or generated directory is tracked.")
     if leaf != ".env.example" and any(fnmatch.fnmatchcase(leaf, p) for p in PRIVATE_FILES):
         stop("A credential, archive, database or local file is tracked.")
@@ -76,6 +100,8 @@ def check_tree(commit, seen, reader):
                 continue
             if not isinstance(obj, dict):
                 continue
+            if edition_resource(obj):
+                stop("A generated Bible edition resource is tracked.")
             # Tauri StoreEnvelope files can contain notes or nested import backups.
             if (obj.get("profile_id") in ("stable", "lab")
                     and {"schema_version", "store_id", "updated_unix_ms", "value"} <= obj.keys()):

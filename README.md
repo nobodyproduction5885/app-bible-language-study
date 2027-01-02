@@ -6,6 +6,10 @@ Inspect a Bible study interface for comparing texts and commentary. The licensed
 
 [Current scope](docs/STATUS.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Notices](NOTICE.md)
 
+## Compare the Berean Standard Bible and King James Version
+
+The [offline edition guide](docs/BEREAN.md) explains how to build both 66-book translations, the Strong’s dictionaries and separate concordances from the Berean, eBible.org and Open Scriptures downloads in a separate copy. With the edition prepared, run `node scripts/serve-berean.mjs` or open the portable Windows app.
+
 ## Try the fictional demo
 
 With Node 24.18 or a later 24.x release, run `npm run serve` from the repository root and open the local address printed in the terminal. No package installation or study edition is needed.
@@ -38,9 +42,9 @@ npm run test:source
 
 The public suite needs no package installation. The desktop permission tests require Git on your PATH to check ignore rules in a temporary repository. The suite also checks search generation, character links, settings, pack installation and rollback in memory, annotations and backup round trips. Search and character tests use fictional examples.
 
-For optional browser checks with Microsoft Edge installed, run `npm ci --ignore-scripts`, then `npm run test:public-preview:edge` for the demo and `npm run test:interlinear:edge` to save and reopen a fictional word meaning. Both use temporary browser profiles.
+For optional browser checks with Microsoft Edge installed, run `npm ci --ignore-scripts`, then `npm run test:public-preview:edge` for the demo and `npm run test:interlinear:edge` to save and reopen a fictional word meaning. Run `node tests/paired-preview-browser.mjs` to check cross-translation highlights, the word summary and a citation with an invented Garden passage. All three use temporary browser profiles.
 
-For the full edition, start with `npm run test:edition-inputs`. This read-only check lists missing files and exits unsuccessfully when the study data or supporting inputs are absent. See the [offline guide](docs/SOURCE_SEARCH_GENERATION.md) before running `npm test`. Some tools are absent from this checkout. The [command inventory](docs/STATUS.md#command-inventory) lists the gaps and explains when commands stop early.
+For the separate OpenBible edition, start with `npm run test:edition-inputs`. This read-only check lists missing files and exits unsuccessfully when the study data or supporting inputs are absent. See the [offline guide](docs/SOURCE_SEARCH_GENERATION.md) before running `npm test`. Some tools are absent from this checkout. The [command inventory](docs/STATUS.md#command-inventory) lists the gaps and explains when commands stop early.
 
 Keep the licensed corpus and generated files in a separate offline copy with no remote. Corpus-dependent runs are outside this code-only edition.
 

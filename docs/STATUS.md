@@ -4,6 +4,8 @@ Inspect a Bible study interface for comparing texts and commentary. The licensed
 
 This repository contains the code only. The study corpus and generated indexes are external inputs with separate rights and attribution requirements.
 
+The [Berean edition guide](BEREAN.md) covers a separate 66-book BSB and KJV comparison reader with translation-specific verse search, Hebrew, Aramaic and Greek word cards, Strong’s dictionaries and a concordance. Its importer and tests read the five downloads outside the source tree.
+
 ## Validation boundaries
 
 Start with the [source instructions](../README.md) and the [example or implementation](../app/tools/generate-search-indexes.mjs). Compare the observed result with the expected behavior before relying on it.

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { strict as assert } from "node:assert";
-import { mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -83,6 +83,28 @@ try {
 const temporaryRoot = await mkdtemp(join(tmpdir(), "bibleapp-serve-test-"));
 await writeFile(join(temporaryRoot, "index.html"), "<!doctype html><title>Publish fixture</title>", "utf8");
 await writeFile(join(temporaryRoot, "asset.js"), "export const value = 'first';\n", "utf8");
+// The paired reader must serve only inventory bytes, even if other files exist.
+await mkdir(join(temporaryRoot, "data"));
+await writeFile(join(temporaryRoot, "data", "extra.json"), "unlisted");
+const editionFiles = new Map([["/data/manifest.json", Buffer.from('{"sample":true}')]]);
+await assert.rejects(startStaticAppServer({ host: "0.0.0.0", port: 0, editionFiles }), /loopback/);
+const local = await startStaticAppServer({ port: 0, root: temporaryRoot, editionFiles });
+try {
+  const manifest = await rawRequest(local.url, { path: "/data/manifest.json?v=1" });
+  equal(manifest.status, 200);
+  equal(manifest.body, '{"sample":true}');
+  equal(manifest.headers["cache-control"], "no-store");
+  const head = await rawRequest(local.url, { method: "HEAD", path: "/data/manifest.json" });
+  equal(head.status, 200);
+  equal(head.body, "");
+  equal(Number(head.headers["content-length"]), manifest.body.length);
+  for (const path of ["/data/extra.json", "/%64ata/extra.json", "/data/bsb.txt", "/desktop-inventory.json"]) {
+    equal((await rawRequest(local.url, { path })).status, 404);
+  }
+} finally {
+  await closeServer(local.server);
+}
+
 const publish = await startStaticAppServer({ port: 0, root: temporaryRoot, mode: "publish" });
 
 try {

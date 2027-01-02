@@ -18,12 +18,13 @@ function createSectionHeading(text, className) {
 }
 
 function languageForCard(card) {
+  if (card.dataset.language) return card.dataset.language;
   return String(card.dataset.strongCode || "").toUpperCase().startsWith("H") ? "hebrew" : "greek";
 }
 
 function hasLanguageScript(text, language) {
   const value = String(text || "");
-  return language === "hebrew" ? /[\u0590-\u05ff]/u.test(value) : /[\u0370-\u03ff\u1f00-\u1fff]/u.test(value);
+  return (language === "hebrew" || language === "aramaic") ? /[\u0590-\u05ff]/u.test(value) : /[\u0370-\u03ff\u1f00-\u1fff]/u.test(value);
 }
 
 function validStrongCode(value) {
@@ -125,13 +126,15 @@ function enhanceWordCard(card) {
 
   const summary = document.createElement("div");
   summary.className = "original-language-word-summary";
-  summary.append(createSectionHeading("Word meaning", "original-language-card-label"), english, gloss, meta);
+  summary.append(createSectionHeading(card.dataset.language ? (card.dataset.translation || "bsb").toUpperCase()+" wording" : "Word meaning", "original-language-card-label"), english, gloss, meta);
 
   const language = languageForCard(card);
   const originalIsScript = hasLanguageScript(original.textContent, language);
   const source = document.createElement("div");
   source.className = "original-language-word-source";
-  source.append(createSectionHeading(originalIsScript ? "Source word" : "Transliteration", "original-language-card-label"), original);
+  const sourceLabel = card.dataset.language ? language[0].toUpperCase() + language.slice(1)
+    : originalIsScript ? "Source word" : "Transliteration";
+  source.append(createSectionHeading(sourceLabel, "original-language-card-label"), original);
   if (!originalIsScript) {
     original.classList.add("original-language-token-transliteration");
     setTransliterationTextWithTooltips(original, original.textContent, {
@@ -154,7 +157,7 @@ function enhanceWordCard(card) {
 
   card.prepend(source);
   card.prepend(summary);
-  appendLexicalContext(card, source, language, originalIsScript);
+  if (!card.dataset.dictionary) appendLexicalContext(card, source, language, originalIsScript);
 }
 
 function languageForTokenList(tokenList) {
@@ -231,7 +234,8 @@ function enhanceVerseSection(section) {
   const tokenList = section.querySelector(":scope > .interlinear-token-list");
   if (!reference || !tokenList) return;
 
-  if (!sourceList) {
+  const berean = document.documentElement.dataset.edition === "berean";
+  if (!sourceList && !berean) {
     sourceList = createSourceList(tokenList);
     tokenList.before(sourceList);
   }
@@ -240,12 +244,12 @@ function enhanceVerseSection(section) {
   section.classList.add("original-language-verse-card");
   reference.classList.add("original-language-verse-reference");
 
-  decorateSourceList(sourceList, tokenList);
+  if (sourceList) decorateSourceList(sourceList, tokenList);
 
   tokenList.classList.add("original-language-word-grid");
   tokenList.setAttribute("role", "list");
   tokenList.setAttribute("aria-label", `${reference.textContent.trim()} word-by-word study in bundled interlinear order`);
-  decorateCardOrder(tokenList);
+  if (!berean) decorateCardOrder(tokenList);
   tokenList.querySelectorAll(":scope > .interlinear-token").forEach(enhanceWordCard);
 }
 
@@ -260,7 +264,12 @@ function ensureStudyIntroduction(root) {
   const summary = document.createElement("p");
   summary.textContent =
     "Read the source texts in their own order, then inspect the interlinear word cards with English senses, Strong's references, morphology, transliteration, and study tools. Card order is not a verified source-text alignment.";
-  intro.append(eyebrow, summary);
+  if (document.documentElement.dataset.edition === "berean") {
+    summary.textContent = document.documentElement.dataset.primary === "kjv"
+      ? "KJV cards follow the tagged English wording. The Hebrew and Greek words are Strong’s dictionary forms."
+      : "Cards follow the Berean tables. English wording can span several source words. Strong’s numbers are shown where supplied.";
+    intro.append(summary);
+  } else intro.append(eyebrow, summary);
 
   const contextTabs = root.querySelector(":scope > .verse-context-tabs");
   if (contextTabs) contextTabs.after(intro);
@@ -273,6 +282,12 @@ function enhanceInterlinearPicker(picker) {
   picker.classList.add("original-language-study-picker");
   const intro = picker.querySelector(":scope > p");
   if (intro) {
+    if (document.documentElement.dataset.edition === "berean") {
+      intro.textContent = document.documentElement.dataset.primary === "kjv"
+        ? "Choose Language to see KJV phrases and their Strong’s dictionary forms."
+        : "Choose Language beside a verse to study individual words, grammar and transliteration.";
+      return;
+    }
     intro.textContent =
       "Choose a verse to read the source texts and inspect interlinear word cards with Strong's, morphology, glosses, transliteration, and personal study controls. Cards retain the bundled interlinear order, not verified source-text order.";
   }

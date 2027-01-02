@@ -1574,3 +1574,345 @@ html[data-theme="light"] .fn-marker:focus-visible::before {
 
 /* Unhide the Study pane only when its workspace has been collapsed. */
 .toolbar-button.mobile-detail-launcher[hidden] { display: none; }
+
+/* A single BSB translation opens Language Study directly from the verse number. */
+html[data-edition="berean"] .verse-number {
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  border-radius: 50%;
+  font: 700 14px/1.25 "Segoe UI", sans-serif;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+html[data-edition="berean"] .verse-number:is(:hover, :focus-visible) {
+  color: white;
+  background: #1b605c;
+}
+.berean-omission {
+  font: italic 0.88em/1.5 "Segoe UI", sans-serif;
+  color: var(--muted);
+}
+
+/* Strong's lookup shares the reader theme and preserves selectable Scripture. */
+.sc-word, .sc-card-word { cursor: pointer; }
+.sc-word:is(:hover,:focus-visible,.sc-hit), .sc-card-word:is(:hover,:focus-visible) {
+  background: color-mix(in srgb, var(--accent) 17%, transparent);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: .19em;
+  border-radius: 3px;
+}
+.sc-launch, .compare-toggle, .sc-dialog button, .sc-dialog input, .sc-dialog select {
+  min-width: 0;
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 7px 11px;
+  font: 600 14px/1.35 "Segoe UI",sans-serif;
+}
+.sc-launch, .compare-toggle, .sc-dialog button:not([disabled]), .sc-kjv summary { cursor: pointer; }
+.sc-launch, .compare-toggle, .sc-dialog .sc-lookup {
+  background: color-mix(in srgb,var(--accent) 10%,var(--panel));
+  color: var(--accent-dark);
+  border-color: color-mix(in srgb,var(--accent) 45%,var(--line));
+}
+.sc-launch:hover, .compare-toggle:hover, .sc-dialog button:enabled:hover {
+  background: color-mix(in srgb,var(--accent) 17%,var(--panel));
+  border-color: var(--accent);
+}
+.sc-dialog button:disabled { opacity: .52; }
+html:has(.sc-dialog[open]) { overflow: hidden; }
+dialog.sc-dialog {
+  box-sizing: border-box;
+  width: min(1000px,96vw);
+  height: min(780px,90dvh);
+  max-height: 96dvh;
+  max-width: 100vw;
+  margin: auto;
+  padding: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--text);
+  font: 15px/1.55 "Segoe UI",sans-serif;
+  overflow: hidden;
+  box-shadow: 0 18px 75px #0005;
+}
+.sc-dialog[open] { display: flex; flex-direction: column; }
+.sc-dialog::backdrop { background: rgb(12 20 22 / 56%); }
+.sc-dialog :is(h2,h3,p) { margin: 0; color: inherit; }
+.sc-dialog :is(input,button,select,summary):focus-visible, .sc-word:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sc-bar, .sc-form, .sc-controls, .sc-row-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.sc-bar { padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.sc-title { font-size: 19px; color: var(--accent-dark); }
+.sc-form { margin: 0 auto 0 8px; min-width: 0; }
+.sc-dialog .sc-input { width: 155px; font-weight: 400; }
+.sc-dialog .sc-lookup, .sc-dialog .sc-close { white-space: nowrap; }
+.sc-notice:not(:empty) { padding: 8px 18px; background: var(--panel-alt); }
+.sc-panels { display: grid; grid-template-columns: minmax(0,39fr) minmax(0,61fr); flex: 1; min-height: 0; }
+.sc-entry, .sc-usage { padding: 24px; min-width: 0; overflow-wrap: anywhere; min-height: 0; }
+.sc-entry { background: var(--panel-alt); overflow: auto; border-right: 1px solid var(--line); }
+.sc-usage { display: flex; flex-direction: column; padding-bottom: 0; }
+.sc-code { font-weight: 700; color: var(--accent-dark); }
+.sc-entry .sc-lemma { font: 500 42px/1.35 Georgia,serif; margin: 9px 0 2px; }
+.sc-roman { font-size: 16px; font-style: italic; }
+.sc-entry .sc-context { font-size: 14px; color: var(--muted); margin-top: 6px; }
+.sc-entry h3 { margin: 24px 0 5px; font-size: 17px; }
+.sc-entry .sc-definition { font-size: 16px; line-height: 1.6; }
+.sc-dialog :is(.sc-related,.sc-reference) {
+  font: inherit;
+  font-weight: 700;
+  padding: 0;
+  border: 0;
+  color: var(--accent-dark);
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border-radius: 2px;
+}
+.sc-entry .sc-back, .sc-usage h3 { margin-bottom: 14px; }
+.sc-usage h3 { font-size: 21px; line-height: 1.3; }
+.sc-example { margin: 4px 0; text-align: left; }
+.sc-kjv { margin: 18px 0; border-block: 1px solid var(--line); padding: 12px 0; }
+.sc-kjv summary { font-weight: 600; color: var(--accent-dark); }
+.sc-kjv p { margin-top: 8px; }
+.sc-entry .sc-credit { color: var(--muted); font-size: 13px; }
+.sc-book { flex: 1; }
+.sc-position { padding: 10px 0; font-size: 13px; color: var(--muted); }
+.sc-list { overflow-y: auto; min-height: 0; overscroll-behavior: contain; padding-right: 10px; }
+.sc-row { border-top: 1px solid var(--line); padding: 14px 0 16px; }
+.sc-row-head { flex-wrap: wrap; gap: 6px 10px; }
+.sc-count { background: var(--panel-alt); border-radius: 4px; color: var(--muted); font-size: 13px; padding: 1px 6px; }
+.sc-forms { margin-left: auto; font: 18px/1.55 Georgia,serif; }
+.sc-row .sc-verse { margin-top: 5px; font: 17px/1.55 Georgia,serif; }
+.sc-verse mark { background: var(--search-match-bg); color: var(--search-match-fg); border-radius: 2px; }
+@media (max-width: 740px) {
+  dialog.sc-dialog { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .sc-panels { display: block; overflow: auto; }
+  .sc-entry, .sc-usage { padding: 16px; border: none; }
+  .sc-entry h3 { margin-top: 12px; }
+  .sc-entry .sc-lemma { font-size: 34px; }
+  .sc-entry .sc-credit { font-size: 12px; }
+  .sc-bar { padding: 10px; }
+  .sc-title { display: none; }
+  .sc-form { margin-left: 0; }
+  .sc-usage { height: 76dvh; min-height: 340px; box-sizing: border-box; }
+  .sc-dialog :is(.sc-book,.sc-prev,.sc-next,.sc-close,.sc-lookup,.sc-input) { padding-inline: 7px; min-height: 39px; }
+  .sc-dialog .sc-book { width: 80px; }
+  .sc-launch, .compare-toggle { font-size: 13px; padding: 6px 8px; }
+}
+
+/* Parallel reading keeps each verse in a single shared grid row. */
+.compare-toggle[aria-pressed="true"],
+.sc-dialog .sc-version[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--panel);
+  border-color: var(--accent);
+}
+.sc-versions {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+.sc-dialog .sc-version { min-width: 76px; padding: 6px 16px; }
+.sc-dialog .sc-version[aria-pressed="true"]:hover { color: var(--accent-dark); }
+.reader-pane .paired-reading {
+  --pair-grid: 36px minmax(0,1fr) minmax(0,1fr) 26px;
+  --pair-gap: 10px;
+  padding: 0 12px 24px;
+}
+.pair-heading,
+.reader-pane .paired-reading .paired-verse {
+  display: grid;
+  grid-template-columns: var(--pair-grid);
+  gap: var(--pair-gap);
+  padding: 11px 4px;
+  align-items: start;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+}
+.pair-heading {
+  color: var(--muted);
+  background: var(--panel);
+  font: 500 13px/1.5 "Segoe UI",sans-serif;
+}
+.pair-heading > div:first-child { grid-column: 2; }
+.pair-heading > div { display: flex; gap: 8px; align-items: center; }
+.pair-heading strong { color: var(--accent-dark); letter-spacing: .045em; }
+.reader-pane .paired-verse .verse-row-actions { grid-column: 4; grid-row: 1; }
+.reader-pane .paired-verse .verse-body { grid-column: 2; grid-row: 1; }
+.reader-pane .paired-verse .comparison-body { grid-column: 3; grid-row: 1; }
+.pair-heading > div+div, .comparison-body {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+  align-self: stretch;
+}
+.comparison-body {
+  min-width: 0;
+  font: 18px/1.74 Georgia,"Times New Roman",serif;
+  text-wrap: pretty;
+  user-select: text;
+}
+.paired-verse :is(.comparison-body,.verse-body) { overflow-wrap: anywhere; }
+@container reader-pane (max-width: 600px) {
+  .reader-pane .paired-reading { --pair-grid: 32px minmax(0,1fr) 24px; --pair-gap: 6px; padding-inline: 4px; }
+  .reader-pane .paired-verse .verse-row-actions { grid-column: 3; }
+  .reader-pane .paired-verse .comparison-body {
+    grid-column: 2;
+    grid-row: 2;
+    border: none;
+    padding: 0;
+    font-size: 17px;
+  }
+  .paired-verse :is(.comparison-body,.verse-body)::before {
+    display: block;
+    content: attr(data-short-label);
+    font: 700 12px/1.7 "Segoe UI",sans-serif;
+    letter-spacing: .07em;
+    color: var(--accent-dark);
+  }
+  .reader-pane .paired-reading .pair-heading { display: none; }
+}
+
+/* The same verse-level match is visible during and after dictionary lookup. */
+.sc-word.sc-selected, .sc-verse mark.sc-selected {
+  background: var(--accent-dark);
+  color: var(--panel);
+  border-radius: 3px;
+  text-decoration: none;
+}
+.sc-word.sc-match, .sc-verse mark.sc-match {
+  background: var(--search-match-bg);
+  color: var(--search-match-fg);
+  border-radius: 3px;
+  text-decoration: none;
+}
+.sc-word.sc-alternative, .sc-verse .sc-alternative {
+  text-decoration: underline dotted var(--accent-dark) 2px;
+  text-underline-offset: .18em;
+}
+.sc-unlinked:focus-visible { outline: 1px dotted var(--accent); }
+.ws-panel { padding: 4px 2px; overflow-wrap: anywhere; }
+.ws-panel :is(p,h3,h4) { margin: 0; }
+.ws-panel .ws-ref, .ws-panel .ws-explanation, .sc-entry .sc-explanation {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ws-panel .ws-ref, .ws-panel .ws-code, .ws-neighbors, .ws-uses {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.ws-panel .ws-ref { justify-content: space-between; }
+.ws-panel .ws-word { font: 600 22px/1.3 Georgia,serif; margin: 6px 0 4px; }
+.ws-code, .ws-pair, .sc-edition { color: var(--accent-dark); font-weight: 650; }
+.ws-lemma { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; color: var(--text); }
+.ws-lemma bdi { font: 36px/1.4 Georgia,serif; }
+.ws-lemma i { color: var(--muted); }
+.ws-panel .ws-code { margin: 6px 0 9px; font-size: 14px; }
+.ws-parsing {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 2px 6px;
+  color: var(--muted);
+  font: 600 12px/1.4 "Segoe UI",sans-serif;
+}
+.ws-panel .ws-definition { line-height: 1.55; color: var(--text); }
+.ws-panel .ws-pair, .ws-panel .ws-explanation { margin-top: 8px; }
+.ws-panel .ws-summary { margin: 16px 0 10px; padding: 13px; gap: 12px; }
+.ws-panel h4 { color: var(--text); font-size: 16px; }
+.ws-panel .ws-summary dl {
+  grid-template-columns: minmax(90px, 34%) minmax(0,1fr);
+  gap: 10px 12px;
+  line-height: 1.4;
+}
+.ws-panel .ws-summary dt { margin: 0; font-weight: 650; font-size: 13px; }
+.ws-panel .ws-summary dd { font-size: 14px; }
+.ws-summary bdi { font: 20px/1.2 Georgia,serif; }
+.ws-form i { font-size: 13px; color: var(--muted); }
+.ws-panel button.ws-related {
+  color: var(--accent-dark);
+  background: none;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ws-neighbors, .ws-uses { justify-content: space-between; margin: 10px 0 12px; }
+.ws-panel .mini-button, .sc-entry .ws-neighbors button {
+  font-size: 13px;
+  min-height: 32px;
+  padding: 5px 9px;
+}
+.ws-neighbors button:last-child:not(:first-child) { margin-inline-start: auto; }
+.ws-uses button { flex: 1 1 auto; color: var(--accent-dark); }
+.ws-breakdown { border-top: 1px solid var(--line); margin-top: 16px; padding: 14px 0; }
+.ws-letters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.ws-letters > div {
+  display: grid;
+  align-content: start;
+  padding-bottom: 6px;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+}
+.ws-letters bdi { font: 26px/1.55 Georgia,serif; color: var(--text); }
+.ws-letters span { font-size: 13px; color: var(--accent-dark); font-weight: 650; }
+.ws-letters small { color: var(--muted); }
+.ws-breakdown h5 { margin: 16px 0 9px; font-size: 13px; }
+.ws-marks { display: flex; gap: 6px; flex-wrap: wrap; }
+.ws-marks span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+  color: var(--text);
+}
+.ws-marks bdi { font: 22px/1.4 Georgia,serif; }
+@container (max-width: 258px) {
+  .ws-panel .ws-summary dl { grid-template-columns: minmax(0,1fr); gap: 4px; }
+  .ws-panel .ws-summary dt:not(:first-child) { margin-top: 7px; }
+}
+.sc-entry-head, .sc-sample { display: flex; align-items: baseline; gap: 12px; justify-content: space-between; }
+.sc-dialog .sc-cite { font-size: 13px; color: var(--accent-dark); padding: 5px 9px; }
+.sc-entry .sc-comparison { margin-top: 14px; border-bottom: 1px solid var(--line); }
+.sc-entry .sc-verse { font: 16px/1.5 Georgia,serif; }
+.sc-entry .sc-edition { font: 700 12px/1.5 "Segoe UI",sans-serif; margin-right: 8px; letter-spacing: .04em; }
+.sc-section { border-top: 1px solid var(--line); padding: 11px 0; }
+.sc-section summary { color: var(--accent-dark); cursor: pointer; font-weight: 650; }
+.sc-section p { margin-top: 7px; }
+.sc-entry .sc-definition { margin-bottom: 16px; }
+.sc-entry h3 { margin-top: 14px; }
+.sc-entry .sc-kjv { margin-top: 0; }
+.sc-inflection bdi { font: 22px/1.5 Georgia,serif; }
+.sc-samples { margin-block: 10px; }
+.sc-sample small { color: var(--muted); flex-shrink: 0; }
+@media (min-width: 741px) {
+  dialog.sc-dialog { width: min(1110px, 96vw); }
+  .sc-panels { grid-template-columns: minmax(0,43fr) minmax(0,57fr); }
+  .sc-entry .sc-lemma { font-size: 36px; margin-top: 2px; }
+}

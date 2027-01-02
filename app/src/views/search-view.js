@@ -185,6 +185,19 @@ function resolveVerseSearchResult(ref, translationId, bookId, bookData) {
   };
 }
 
+// The Berean index stores one posting per occurrence. Intersect terms by
+// verse so repeated words neither mask a missing term nor drop a true hit.
+export function bereanMatches(shard, terms) {
+  const keys = [...new Set(terms)];
+  if (!keys.length || keys.some(key => !Object.hasOwn(shard.terms, key))) return [];
+  const matches = new Map(shard.terms[keys[0]].map(ref => [ref.join(":"), ref]));
+  for (const word of keys.slice(1)) {
+    const found = new Set(shard.terms[word].map(ref => ref.join(":")));
+    for (const id of matches.keys()) if (!found.has(id)) matches.delete(id);
+  }
+  return [...matches.values()];
+}
+
 async function runIndexedVerseSearch(ctx, terms, scope, limit) {
   const manifest = await fetchSearchManifest();
   if (!manifest) return null;
@@ -208,7 +221,8 @@ async function runIndexedVerseSearch(ctx, terms, scope, limit) {
       continue;
     }
     loadedShards++;
-    const refs = refsMatchingTerms(shard, terms, Infinity);
+    const berean = manifest.contract === "berean-verse-terms-v1";
+    const refs = berean ? bereanMatches(shard, terms) : refsMatchingTerms(shard, terms, Infinity);
     if (!refs.length) continue;
     // Resolve a matching book once, including on the managed-pack path.
     const book = await fetchVerseBook(translationId, item.book_id);
@@ -218,7 +232,8 @@ async function runIndexedVerseSearch(ctx, terms, scope, limit) {
     }
     for (const ref of refs) {
       const result = resolveVerseSearchResult(ref, translationId, item.book_id, book);
-      if (!result || !matchesIndexedVerse(result.text, weights, terms.length)) {
+      const found = result && berean ? new Set(searchTerms(result.text)) : null;
+      if (!result || !(berean ? terms.every(term => found.has(term)) : matchesIndexedVerse(result.text, weights, terms.length))) {
         incomplete = true;
         continue;
       }
@@ -915,6 +930,7 @@ export function createSearchView(ctx, { showStrong }) {
     queryInput.placeholder = "wisdom";
     queryLabel.append(queryText, queryInput);
 
+    const berean = ctx.state.manifest?.interlinear_format === "berean-v1";
     const collectionLabel = document.createElement("label");
     const collectionText = document.createElement("span");
     collectionText.textContent = "Collection";
@@ -927,6 +943,7 @@ export function createSearchView(ctx, { showStrong }) {
       ["commentaries", "Commentaries", ctx.canUseCapability?.("commentary") === true],
       ["outlines", "Outlines", ctx.canUseCapability?.("outlines") === true],
     ].forEach(([value, label, available]) => {
+      if (berean && value !== "verses") return;
       const item = document.createElement("option");
       item.value = value;
       item.textContent = label;
@@ -945,7 +962,7 @@ export function createSearchView(ctx, { showStrong }) {
     const updateScopeOptions = () => {
       const current = scopeSelect.value;
       scopeSelect.replaceChildren();
-      const options =
+      const options = berean ? [["translation","All 66 books"],["book","Current book"]] :
         collectionSelect.value === "word-study"
           ? [["translation", "Selected translation"]]
           : collectionSelect.value === "lexicon"

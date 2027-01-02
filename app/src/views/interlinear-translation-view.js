@@ -1,3 +1,4 @@
+import { studySource } from "../paired-words.js";
 import {
   fetchVerseBook,
   fetchWordMapBook,
@@ -224,7 +225,8 @@ async function calculateHebrewVerseGematria(tokens) {
       wordHasLanguageScript(token.original, "hebrew"),
   );
   if (!hasHebrewScript) return null;
-  return summarizeHebrewGematriaTokens(tokens, await loadLanguageMetadata("hebrew"));
+  const metadata = await loadLanguageMetadata("hebrew");
+  return metadata ? summarizeHebrewGematriaTokens(tokens, metadata) : null;
 }
 
 export function createInterlinearTranslationViews(ctx, { appendLanguageBreakdown, showStrong }) {
@@ -270,7 +272,7 @@ export function createInterlinearTranslationViews(ctx, { appendLanguageBreakdown
       rawStrongByVerse: ctx.state.strongs?.chapters?.[ctx.state.chapter],
       chapterVerses: ctx.state.verseBook?.chapters?.[ctx.state.chapter],
       targetVerse: verse,
-      reference: { bookId: ctx.state.bookId, chapter: ctx.state.chapter },
+      reference: { bookId: ctx.state.bookId, chapter: ctx.state.chapter, format: ctx.state.interlinear?.format },
       excludedTokenIndexes: superscription?.token_indexes || [],
     });
   }
@@ -321,6 +323,11 @@ export function createInterlinearTranslationViews(ctx, { appendLanguageBreakdown
   function createInterlinearTokenCard(token, options = {}) {
     const card = document.createElement("div");
     card.className = "interlinear-token";
+    const berean = ctx.state.interlinear?.format === "berean-v1";
+    if (berean) {
+      card.dataset.language = token.language;
+      card.dataset.translation = ctx.state.translationId;
+    }
     card.dataset.tokenIndex = String(token.token_index ?? "");
     card.dataset.strongCode = token.strong_code || "";
     card.dataset.verse = String(token.verse || options.verseContext?.verse || "");
@@ -334,6 +341,10 @@ export function createInterlinearTranslationViews(ctx, { appendLanguageBreakdown
 
     const original = document.createElement("div");
     original.className = token.language === "hebrew" ? "token-original rtl-token" : "token-original";
+    if (berean) {
+      original.lang = { hebrew: "he", aramaic: "arc", greek: "grc" }[token.language];
+      original.dir = token.language === "greek" ? "ltr" : "rtl";
+    }
     setLanguageTextWithTooltips(original, token.original || "", token.language, { wordInfo: tokenWordInfo(token) });
 
     const transliteration = document.createElement("div");
@@ -350,18 +361,27 @@ export function createInterlinearTranslationViews(ctx, { appendLanguageBreakdown
 
     const meta = document.createElement("div");
     meta.className = "token-meta";
-    const strong = token.strong_code ? document.createElement("button") : document.createElement("span");
-    strong.className = token.strong_code ? "link-button compact-link" : "";
+    const dictionary = Boolean(berean && ctx.concordance && token.strong_code);
+    const canDefine = token.strong_code && (!berean || dictionary);
+    const strong = document.createElement(canDefine ? "button" : "span");
+    strong.className = canDefine ? "link-button compact-link" : "";
     strong.textContent = token.strong_code || "No Strong's";
-    if (token.strong_code) {
+    if (canDefine) {
       strong.type = "button";
       strong.classList.add("ui-action-control");
       strong.dataset.uiAction = "definition";
       strong.dataset.uiScope = "source_token";
       strong.title = uiActionContract("definition").tip;
       strong.setAttribute("aria-label", `Definition for ${token.strong_code}`);
-      strong.disabled = !ctx.canUseCapability?.("strongs-overlay");
+      strong.disabled = !dictionary && !ctx.canUseCapability?.("strongs-overlay");
       strong.addEventListener("click", (event) => {
+        if (dictionary) {
+          event.stopPropagation();
+          const source = studySource(ctx.state, { verse: card.dataset.verse, translationId: card.dataset.translation,
+            index: token.token_index, code: token.strong_code, word: token.original });
+          ctx.concordance.open(token.strong_code, source, strong);
+          return;
+        }
         if (!ctx.canUseCapability?.("strongs-overlay")) return;
         event.stopPropagation();
         stopInterlinearLazyLoad();
@@ -389,18 +409,35 @@ export function createInterlinearTranslationViews(ctx, { appendLanguageBreakdown
     if (token.morphology) {
       meta.append(textNode(" / "));
       const morphology = document.createElement("span");
-      setMorphologyHelp(morphology, token.morphology, token.language);
+      if (berean) {
+        morphology.textContent = token.morphology;
+        morphology.title = token.parsing_description;
+      } else setMorphologyHelp(morphology, token.morphology, token.language);
       meta.append(morphology);
     }
 
     const english = document.createElement("div");
     english.className = "token-english";
-    english.textContent = token.english || "";
+    english.textContent = token.english || (berean ? "No separate English wording" : "");
 
     const gloss = document.createElement("div");
     gloss.className = "token-gloss";
-    gloss.textContent = token.gloss || "";
+    gloss.textContent = berean ? token.parsing_description : token.gloss || "";
 
+    if (dictionary) {
+      card.dataset.dictionary="strongs";
+      strong.textContent=token.strong_code+" · Definition & uses";
+      strong.setAttribute("aria-haspopup","dialog");
+      for (const node of [original,english,transliteration]) {
+        node.classList.add("sc-card-word");
+        node.title="Show "+token.strong_code+" definition and occurrences";
+        node.addEventListener("click",event=>{
+          if(!window.getSelection()?.isCollapsed) return;
+          event.stopPropagation();
+          strong.click();
+        });
+      }
+    }
     card.append(original, transliteration, meta, english, gloss);
 
     const targetReferenceKey =
@@ -455,7 +492,7 @@ export function createInterlinearTranslationViews(ctx, { appendLanguageBreakdown
       refreshTargetActions();
       card.append(actions);
     }
-    appendLanguageBreakdown(card, token);
+    if (ctx.state.manifest?.optional_datasets?.language_metadata !== false) appendLanguageBreakdown(card, token);
 
     const highlight = (commit = false) => ctx.highlightReaderContext?.({
       verse: card.dataset.verse,
@@ -626,7 +663,11 @@ export function createInterlinearTranslationViews(ctx, { appendLanguageBreakdown
       const heading = document.createElement("h3");
       heading.textContent = reference;
       const message = document.createElement("p");
-      message.textContent = `No Language Study data found for ${reference}.`;
+      message.textContent = ctx.state.interlinear?.word_source === "kjv"
+        ? "The KJV source supplies no Strong’s tags for this verse."
+        : ctx.state.interlinear?.format === "berean-v1"
+        ? "The Berean translation table supplies no source words for this verse."
+        : `No Language Study data found for ${reference}.`;
       empty.append(
         heading,
         createVerseContextTabs(ctx, reference, verse, DETAIL_VIEW_IDS.languageStudy, ctx.studyContext?.strong),

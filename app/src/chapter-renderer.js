@@ -20,6 +20,7 @@ import { interlinearTokenIdentity, uiActionContract } from "./ui-contracts.js";
 import { SPEECH_ATTRIBUTION_LEVELS, speechAttributionForSegment } from "./user-annotation-contracts.js";
 import { createAnnotationDiscovery, createInterpretationMarker, decorateSpeechAttributionElement, refreshAnnotationDiscovery } from "./user-annotation-presenter.js";
 import { resolveReferencePreviewPlacement } from "./reference-preview-placement.js";
+import { studySource } from "./paired-words.js";
 import { activeWriteupReaderSelection } from "./writeup-reader-selection.js";
 
 export function createChapterRenderer(ctx) {
@@ -100,7 +101,7 @@ export function createChapterRenderer(ctx) {
   function hasActiveTextSelection(element) {
     const selection = window.getSelection?.();
     if (!selection?.rangeCount || selection.isCollapsed || !String(selection).trim()) return false;
-    const body = element?.closest?.(".verse-body");
+    const body = element?.closest?.(".verse-body, .comparison-body");
     return Boolean(body?.contains(selection.anchorNode) && body.contains(selection.focusNode));
   }
 
@@ -663,10 +664,49 @@ export function createChapterRenderer(ctx) {
     if (tagColor) span.style.setProperty("--tag-color", tagColor);
   }
 
-  function appendTextSegment(parent, text, attribution, start, end, taggedTargets, activeRange = null) {
+  function appendDictionaryRange(parent, text, attribution, start, end, taggedTargets, activeRange, range, reference) {
+    const span=document.createElement("span");
+    span.className="reader-text-segment sc-word";
+    span.textContent=text;
+    span.setAttribute("role","button");
+    span.tabIndex=0;
+    span.dataset.strongCode=range.code;
+    span.dataset.translation=range.translationId;
+    span.dataset.tokenIndex=String(range.index);
+    span.setAttribute("aria-haspopup","dialog");
+    span.setAttribute("aria-label",text+" · Strong’s "+range.code+" · Definition and uses");
+    if (attribution) decorateSpeechAttributionElement(span,attribution);
+    markTextSegment(span,start,end,taggedTargets,activeRange);
+    const open=event=>{
+      if (activeWriteupReaderSelection() || hasActiveTextSelection(span)) return;
+      event.stopPropagation();
+      const source = studySource(ctx.state, range);
+      ctx.wordStudy.select(source);
+      ctx.concordance.open(range.code, source, span);
+    };
+    span.addEventListener("click",open);
+    span.addEventListener("keydown",event=>{
+      if(event.key!=="Enter" && event.key!==" ") return;
+      event.preventDefault();
+      open(event);
+    });
+    parent.append(span);
+  }
+
+  function unlinkedText(text, translationId) {
     const span = document.createElement("span");
-    span.className = "reader-text-segment";
     span.textContent = text;
+    if (ctx.wordStudy && /[\p{L}\p{N}]/u.test(text)) {
+      span.className = "sc-unlinked";
+      span.dataset.translation = translationId;
+      span.tabIndex = 0;
+    }
+    return span;
+  }
+
+  function appendTextSegment(parent, text, attribution, start, end, taggedTargets, activeRange = null) {
+    const span = unlinkedText(text, ctx.state.translationId);
+    span.classList.add("reader-text-segment");
     if (attribution) decorateSpeechAttributionElement(span, attribution);
     markTextSegment(span, start, end, taggedTargets, activeRange);
     parent.append(span);
@@ -747,6 +787,11 @@ export function createChapterRenderer(ctx) {
       const segmentTargets = taggedTargets.filter(
         ({ resolved }) => resolved.char_start < next && resolved.char_end > point,
       );
+      if (tokenRange?.code) {
+        appendDictionaryRange(parent,text,attribution,point,next,segmentTargets,activeRange,tokenRange,reference);
+        appendTargetBadges(parent,taggedTargets,next,reference);
+        continue;
+      }
       if (!tokenRange) {
         appendTextSegment(parent, text, attribution, point, next, segmentTargets, activeRange);
         appendTargetBadges(parent, taggedTargets, next, reference);
@@ -918,6 +963,61 @@ export function createChapterRenderer(ctx) {
     return node;
   }
 
+  function translatedRanges(record,verse) {
+    const ch=ctx.state.chapter;
+    const text=record.chapters[ch][verse];
+    return (record.word_links?.[ch]?.[verse]||[]).map(([start,end,code,index])=>({
+      start,end,code,index,verse,word:text.slice(start,end),translationId:record.translation.id,
+    }));
+  }
+
+  function comparisonHeading(primary,other) {
+    const heading=document.createElement("div");
+    heading.className="pair-heading";
+    for (const translation of [primary,other]) {
+      const column=document.createElement("div");
+      const code=document.createElement("strong");
+      code.textContent=translation.code;
+      column.append(code,document.createTextNode(translation.name));
+      heading.append(column);
+    }
+    return heading;
+  }
+
+  function labelColumn(body,translation) {
+    body.dataset.translation=translation.id;
+    body.setAttribute("aria-label",translation.name);
+    body.dataset.shortLabel=translation.code;
+  }
+
+  // The second column is a separate reading surface. Its text and offsets
+  // never enter the primary translation's selection. Word citations always
+  // carry the edition and offsets of the clicked span.
+  function comparisonCell(record,verse,reference) {
+    const cell=document.createElement("div");
+    cell.className="comparison-body";
+    labelColumn(cell,record.translation);
+    const text=record.chapters[ctx.state.chapter][verse];
+    if (!text) {
+      const omission=document.createElement("span");
+      omission.className="berean-omission";
+      omission.textContent="No main text for this verse in the Berean Standard Bible.";
+      cell.append(omission);
+      return cell;
+    }
+    const line=document.createElement("div");
+    line.className="comparison-line";
+    let cursor=0;
+    for(const range of translatedRanges(record,verse)) {
+      if (range.start > cursor) line.append(unlinkedText(text.slice(cursor,range.start),record.translation.id));
+      appendDictionaryRange(line,range.word,null,range.start,range.end,[],null,range,reference);
+      cursor=range.end;
+    }
+    if (cursor < text.length) line.append(unlinkedText(text.slice(cursor),record.translation.id));
+    cell.append(line);
+    return cell;
+  }
+
   function renderVerse(reference, verse, verseText, chapterData) {
     const key = referenceKey(ctx.state.bookId, ctx.state.chapter, verse);
     const row = document.createElement("div");
@@ -933,14 +1033,19 @@ export function createChapterRenderer(ctx) {
     number.type = "button";
     number.className = "verse-number";
     number.classList.add("ui-action-control");
-    number.dataset.uiAction = "translations";
+    const single = ctx.state.manifest?.interlinear_format === "berean-v1";
+    number.dataset.uiAction = single ? "language-study" : "translations";
     number.dataset.uiScope = "verse";
-    number.dataset.uiTip = uiActionContract("translations").tip;
+    number.dataset.uiTip = single ? "Study the words in this verse" : uiActionContract("translations").tip;
     number.textContent = verse;
-    number.title = uiActionContract("translations").tip;
-    number.setAttribute("aria-label", `Translations for verse ${verse}`);
+    number.title = number.dataset.uiTip;
+    number.setAttribute("aria-label", single ? `Study verse ${verse}` : `Translations for verse ${verse}`);
     number.addEventListener("click", () => {
       ctx.highlightReaderContext?.({ verse, commit: true });
+      if (single) {
+        void ctx.detailViews.showInterlinearVerse(reference, verse, { invoker: number, lock: true, verse });
+        return;
+      }
       void ctx.detailViews.showParallelVerse(reference, verse, verseText, {
         history: "replace",
         invoker: number,
@@ -953,10 +1058,11 @@ export function createChapterRenderer(ctx) {
     numberWrap.className = "verse-number-wrap";
     const numberMenuWrap = document.createElement("div");
     numberMenuWrap.className = "verse-number-menu-wrap tag-picker-menu-wrap";
-    wireVerseTagMenu(numberMenuWrap);
+    if (!single) wireVerseTagMenu(numberMenuWrap);
 
     const body = document.createElement("div");
     body.className = "verse-body";
+    if (ctx.state.manifest.comparison) labelColumn(body,ctx.state.verseBook.translation);
 
     const notes = chapterData.notesByVerse[verse] || [];
     const events = [];
@@ -983,7 +1089,9 @@ export function createChapterRenderer(ctx) {
         });
       });
 
-    const tokenRanges = ctx.canUseCapability?.("strongs-overlay") ? chapterData.strongRangesByVerse?.[verse] || [] : [];
+    const tokenRanges = ctx.concordance
+      ? translatedRanges(ctx.state.verseBook,verse)
+      : ctx.canUseCapability?.("strongs-overlay") ? chapterData.strongRangesByVerse?.[verse] || [] : [];
     const attributionRanges = getSpeechAttributionRanges(ctx.state, key, ctx.state.translationId, verseText);
     const taggedTextTargets = getTaggedTargetsForReference(ctx.state, key, {
       targetTypes: ["text_span"],
@@ -1029,7 +1137,14 @@ export function createChapterRenderer(ctx) {
 
     const badges = ctx.detailViews.renderTagBadges(key);
     if (badges) numberWrap.append(badges);
-    numberMenuWrap.append(number, ctx.detailViews.renderInlineTagPicker(key));
+    numberMenuWrap.append(number);
+    if (!single) numberMenuWrap.append(ctx.detailViews.renderInlineTagPicker(key));
+    if (single && !verseText) {
+      const omission = document.createElement("span");
+      omission.className = "berean-omission";
+      omission.textContent = "No main text for this verse in the Berean Standard Bible.";
+      body.append(omission);
+    }
     numberWrap.append(numberMenuWrap);
 
     const crossRecord = ctx.canUseCapability?.("crossrefs") ? chapterData.crossrefs?.[`${ctx.state.chapter}:${verse}`] : null;
@@ -1040,7 +1155,7 @@ export function createChapterRenderer(ctx) {
     const studyButton = document.createElement("button");
     studyButton.type = "button";
     studyButton.className = "verse-study-button";
-    const hasStudyData = Boolean(crossRecord || hasInterlinear || canLoadCrossrefs || canLoadInterlinear || hasCommentary);
+    const hasStudyData = single || Boolean(crossRecord || hasInterlinear || canLoadCrossrefs || canLoadInterlinear || hasCommentary);
     studyButton.title = hasStudyData ? "Open verse study tabs" : studyUnavailableLabel("verseStudy");
     studyButton.setAttribute(
       "aria-label",
@@ -1056,7 +1171,8 @@ export function createChapterRenderer(ctx) {
         commit: true,
         preserveTextSpan: Boolean(textSpanTarget),
       });
-      void ctx.detailViews.showDefaultVerseStudy(reference, verse, {
+      const showVerse = single ? ctx.detailViews.showInterlinearVerse : ctx.detailViews.showDefaultVerseStudy;
+      void showVerse(reference, verse, {
         verse,
         forceHistory: true,
         invoker: studyButton,
@@ -1080,7 +1196,12 @@ export function createChapterRenderer(ctx) {
     });
     body.append(createAnnotationDiscovery(ctx, key));
 
-    row.append(numberWrap, body, verseActions);
+    row.append(numberWrap,body);
+    if (ctx.state.compare && ctx.state.companion) {
+      row.classList.add("paired-verse");
+      row.append(comparisonCell(ctx.state.companion,verse,reference));
+    }
+    row.append(verseActions);
     return row;
   }
 
@@ -1100,6 +1221,15 @@ export function createChapterRenderer(ctx) {
 
     els.title.textContent = `${book?.name || ctx.state.bookId} ${ctx.state.chapter}`;
     els.content.replaceChildren();
+    const button=document.getElementById("compareVersions");
+    const paired=Boolean(ctx.state.compare && ctx.state.companion);
+    els.content.classList.toggle("paired-reading",paired);
+    if (button) {
+      button.disabled=!ctx.state.companion;
+      button.setAttribute("aria-pressed",String(paired));
+      button.textContent=paired ? "✓ Compare" : ctx.state.companion ? "Compare "+ctx.state.companion.translation.code : "Comparison unavailable";
+    }
+    if (paired) els.content.append(comparisonHeading(ctx.state.verseBook.translation,ctx.state.companion.translation));
 
     const verses = sortedNumericKeys(chapterVerses);
     const strongRangesByVerse = mapStrongChapterRanges(chapterVerses, strongs);
@@ -1145,10 +1275,11 @@ export function createChapterRenderer(ctx) {
       );
     });
 
+    ctx.wordStudy?.highlight();
     ctx.syncChapterButtons();
     refreshInterpretationMarkers();
     ctx.syncToolButtons();
-    setStatus(`${ctx.state.verseBook.translation?.code || ctx.state.translationId.toUpperCase()} data loaded`);
+    setStatus(paired ? "BSB + KJV" : `${ctx.state.verseBook.translation?.code || ctx.state.translationId.toUpperCase()} data loaded`);
 
     if (ctx.state.pendingScrollVerse) {
       const target = document.querySelector(

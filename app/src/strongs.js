@@ -158,6 +158,13 @@ export function resolveInterlinearVerseTokens({
   excludedTokenIndexes = [],
 } = {}) {
   const target = String(targetVerse || "");
+  // The Berean tables assign every row explicitly. Never carry a token across
+  // a blank slot or apply legacy edition overrides to a different token order.
+  if (reference.format === "berean-v1") {
+    return (rawInterlinearByVerse?.[target] || []).map(raw => ({
+      ...normalizeInterlinearToken(raw), parsing_description: raw[9] || "", verse: target,
+    }));
+  }
   const anchors = Object.keys(rawInterlinearByVerse || {})
     .filter((verse) => rawInterlinearByVerse[verse]?.length)
     .sort((a, b) => Number(a) - Number(b));
